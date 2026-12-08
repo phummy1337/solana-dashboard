@@ -93,6 +93,24 @@
   .snav button[aria-current="true"] { color: var(--ink); border-color: rgba(249,115,22,0.55); background: rgba(249,115,22,0.10); }
   .snav button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
   @media (max-width: 760px) { .snav-in { padding: 7px 18px; } .snav button { padding: 5px 9px; font-size: 11px; } }
+  /* From 1100px the nav becomes a left rail and the page shifts right to make
+     room; narrower screens keep the sticky top bar. */
+  .snav-title { display: none; }
+  @media (min-width: 1100px) {
+    body { padding-left: 164px; }
+    .snav { position: fixed; top: 0; bottom: 0; left: 0; width: 164px; margin: 0;
+            border-top: 0; border-bottom: 0; border-right: 1px solid var(--line-2); overflow-y: auto; }
+    .snav-in { flex-direction: column; gap: 2px; padding: 26px 14px; max-width: none; overflow: visible; }
+    .snav-title { display: block; font: 700 10px Syne; letter-spacing: .12em; text-transform: uppercase;
+                  color: var(--mute); opacity: .8; padding: 0 11px 10px; }
+    .snav button { width: 100%; text-align: left; padding: 8px 11px; font-size: 11.5px; white-space: normal;
+                   border-width: 0 0 0 2px; border-radius: 0 8px 8px 0; }
+    .snav button[aria-current="true"] { border-color: var(--orange); }
+    /* The rail costs the page 164px; keep the six price tiles in tidy rows
+       (3 + 3, then one row of 6) instead of letting one wrap alone. */
+    body > .tiles { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (min-width: 1400px) { body > .tiles { grid-template-columns: repeat(6, 1fr); } }
   /* headline marquee */
   .marquee { flex: none; overflow: hidden; background: rgba(13, 26, 52, 0.7); border-bottom: 1px solid var(--line-2); }
   .marquee-track { display: inline-flex; white-space: nowrap; will-change: transform;
@@ -677,6 +695,7 @@
 <!-- Buttons, not #hash links: #price is already a shareable chart state. -->
 <nav class="snav" id="snav" aria-label="Sections">
   <div class="snav-in">
+    <div class="snav-title">Sections</div>
     <button type="button" data-go="price">Price</button>
     <button type="button" data-go="nav-activity">Activity</button>
     <button type="button" data-go="nav-trends">Trends</button>
@@ -3623,7 +3642,7 @@ function setLevered(on, { scroll = false } = {}) {
     // silently ignored in some embedded viewers, and a link that lands nowhere
     // is worse than one that lands without an animation. scrollIntoView is out
     // for the same reason — it no-ops when the target is already on screen.
-    if (el) scrollTo(0, el.getBoundingClientRect().top + scrollY - 10 - ($('snav')?.offsetHeight || 0));
+    if (el) scrollTo(0, el.getBoundingClientRect().top + scrollY - 10 - navOffset());
   }
 }
 $('leveredBtn').addEventListener('click', () => setLevered(!state.levered));
@@ -4106,7 +4125,7 @@ function qJump(id) {
   // Scroll the inner box to the entry, and the page to the box, under the nav.
   const list = el.closest('.q-list');
   if (list) list.scrollTop = el.offsetTop;
-  const top = (list || el).getBoundingClientRect().top + scrollY - ($('snav')?.offsetHeight || 0) - 12;
+  const top = (list || el).getBoundingClientRect().top + scrollY - navOffset() - 12;
   scrollTo({ top, behavior: 'smooth' });
 }
 
@@ -4570,11 +4589,18 @@ async function loadHighlights() {
 
 /* ------------------------------------------------------------ section nav */
 try { localStorage.removeItem('sos.upgradesShipped'); } catch { /* private mode */ }
+/* Space the nav takes at the top of the screen: its height as a top bar, nothing
+   as a left rail. Used by every scroll-to-section jump. */
+function navOffset() {
+  const nav = $('snav');
+  if (!nav || getComputedStyle(nav).position === 'fixed') return 0;
+  return nav.offsetHeight;
+}
 (function sectionNav() {
   const nav = $('snav');
   if (!nav) return;
   const btns = [...nav.querySelectorAll('button[data-go]')];
-  const offset = () => nav.getBoundingClientRect().height + 8;
+  const offset = () => navOffset() + 8;
   btns.forEach(b => b.addEventListener('click', () => {
     const el = document.getElementById(b.dataset.go);
     if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - offset(), behavior: 'smooth' });
