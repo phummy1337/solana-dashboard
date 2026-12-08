@@ -55,7 +55,10 @@
     --line-2: rgba(143, 165, 212, 0.08);
     --neg:    #FF6B6B;
   }
-  html, body { height: 100%; margin: 0; background: #030815; overflow-x: clip; }
+  /* body grows with the page (not pinned to 100%) so the sticky section nav
+     can travel the whole way down; the gradient stays one screen tall. */
+  html, body { margin: 0; background: #030815; overflow-x: clip; }
+  html { height: 100%; }
   body {
     background:
       radial-gradient(80% 50% at 20% 0%, rgba(40,70,140,0.30) 0%, transparent 55%) fixed,
@@ -63,12 +66,27 @@
     font-family: Syne, system-ui, sans-serif;
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
+    background-repeat: no-repeat; background-size: 100% 100vh;
     display: flex; flex-direction: column; min-height: 100vh;
   }
   /* Numerals fall back to a system face for tabular alignment — Syne's figures wander. */
   .num { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
          font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
+
+  /* sticky section nav */
+  .snav { position: sticky; top: 0; z-index: 40; margin-top: 22px;
+          background: rgba(6, 14, 38, 0.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+          border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
+  .snav-in { display: flex; gap: 4px; padding: 8px 48px; overflow-x: auto; scrollbar-width: none; }
+  .snav-in::-webkit-scrollbar { display: none; }
+  .snav button { flex: none; font: 700 11.5px Syne; letter-spacing: .07em; text-transform: uppercase;
+                 color: var(--mute); background: none; border: 1px solid transparent; border-radius: 9px;
+                 padding: 6px 11px; cursor: pointer; white-space: nowrap; }
+  .snav button:hover { color: var(--ink); }
+  .snav button[aria-current="true"] { color: var(--ink); border-color: rgba(249,115,22,0.55); background: rgba(249,115,22,0.10); }
+  .snav button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+  @media (max-width: 760px) { .snav-in { padding: 7px 18px; } .snav button { padding: 5px 9px; font-size: 11px; } }
   /* headline marquee */
   .marquee { flex: none; overflow: hidden; background: rgba(13, 26, 52, 0.7); border-bottom: 1px solid var(--line-2); }
   .marquee-track { display: inline-flex; white-space: nowrap; will-change: transform;
@@ -512,7 +530,7 @@
 
   /* quantum readiness — one section, collapsed to a summary until opened */
   .q-intro { font-size: 13.5px; color: var(--peri); font-weight: 600; line-height: 1.5; max-width: 980px; }
-  .q-intro b { color: var(--ink); }
+  .q-intro b { color: var(--ink); font-weight: 700; }
   .q-band { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
   @media (max-width: 760px) { .q-band { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .q-tile { border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; background: var(--panel); }
@@ -531,7 +549,7 @@
   .q-filters button.tgl { padding: 4px 10px; font-size: 12px; }
   .q-count { font-size: 12px; color: var(--mute); font-weight: 600; margin-left: auto; }
   .q-list { border-top: 1px solid var(--line); }
-  .q-item { border-bottom: 1px solid var(--line); }
+  .q-item { border-bottom: 1px solid var(--line); scroll-margin-top: 64px; }
   .q-item > summary { list-style: none; cursor: pointer; display: grid; align-items: center; gap: 4px 12px;
                       grid-template-columns: 12px minmax(0, 1fr) auto; padding: 10px 4px; }
   .q-item > summary::-webkit-details-marker { display: none; }
@@ -644,6 +662,23 @@
   </div>
 </header>
 
+<!-- ------------------------------------------------------- section nav -->
+<!-- Buttons, not #hash links: #price is already a shareable chart state. -->
+<nav class="snav" id="snav" aria-label="Sections">
+  <div class="snav-in">
+    <button type="button" data-go="price">Price</button>
+    <button type="button" data-go="nav-activity">Activity</button>
+    <button type="button" data-go="nav-trends">Trends</button>
+    <button type="button" data-go="nav-returns">Monthly Returns</button>
+    <button type="button" data-go="nav-season">vs History</button>
+    <button type="button" data-go="nav-yields">Yields</button>
+    <button type="button" data-go="nav-health">Network</button>
+    <button type="button" data-go="nav-upgrades">Upgrades</button>
+    <button type="button" data-go="quantum">Quantum</button>
+    <button type="button" data-go="nav-news">News &amp; Highlights</button>
+  </div>
+</nav>
+
 <!-- ---------------------------------------------------------------- price -->
 <div class="shead" id="price">
   <h2>Price &amp; Returns</h2><span class="rule"></span>
@@ -663,7 +698,7 @@
 </section>
 
 <!-- -------------------------- activity tiles (left) · price chart (right) -->
-<div class="split">
+<div class="split" id="nav-activity">
   <div class="split-left">
     <div class="shead">
       <h2 id="actTitle">Daily Snapshot</h2>
@@ -724,7 +759,7 @@
 </div>
 
 <!-- ------------------------------------------------------- activity trend -->
-<div class="shead">
+<div class="shead" id="nav-trends">
   <h2>Cross-Chain Trends</h2>
   <span class="rule"></span>
   <span class="trend-ctl small gset">
@@ -751,7 +786,7 @@
 <div id="cardModal" role="dialog" aria-modal="true"><button class="tgl" id="cardModalClose">✕ Close</button><div id="cardModalBody"></div></div>
 
 <!-- ------------------------------------------------- SOL monthly seasonality -->
-<div class="shead"><h2>SOL Monthly Returns Since Inception</h2><span class="rule"></span>
+<div class="shead" id="nav-returns"><h2>SOL Monthly Returns Since Inception</h2><span class="rule"></span>
   <button class="tgl" id="seasonDl" title="Download as PNG">⤓ PNG</button></div>
 <section class="grid">
   <div class="panel" style="grid-column: 1 / -1;">
@@ -761,7 +796,7 @@
 </section>
 
 <!-- ------------------------------------------ SOL seasonality path overlay -->
-<div class="shead"><h2>SOL This Period vs History</h2><span class="rule"></span>
+<div class="shead" id="nav-season"><h2>SOL This Period vs History</h2><span class="rule"></span>
   <span class="trend-ctl small">
     <select class="rsel" id="seasonMode" aria-label="Period to compare">
       <option value="year">Year to date</option>
@@ -786,7 +821,7 @@
 </section>
 
 <!-- ------------------------------------------------- yield-bearing stables -->
-<div class="shead"><h2>Top Yields on Solana</h2><span class="rule"></span></div>
+<div class="shead" id="nav-yields"><h2>Top Yields on Solana</h2><span class="rule"></span></div>
 <section class="grid">
   <div class="panel" style="grid-column: 1 / -1;">
     <div class="ysub">Dollar yields</div>
@@ -801,7 +836,7 @@
 </section>
 
 <!-- ---------------------------------------------------------- live health -->
-<div class="shead"><h2>Live Network Health</h2><span class="rule"></span><span class="asof">public Solana RPC</span></div>
+<div class="shead" id="nav-health"><h2>Live Network Health</h2><span class="rule"></span><span class="asof">public Solana RPC</span></div>
 <section class="grid">
   <div class="panel">
     <h3>Epoch Progress</h3>
@@ -861,7 +896,7 @@
 </section>
 
 <!-- ------------------------------------------------------ network upgrades -->
-<div class="shead"><h2>Network Upgrades</h2><span class="rule"></span>
+<div class="shead" id="nav-upgrades"><h2>Network Upgrades</h2><span class="rule"></span>
   <span class="asof">per <a href="https://solana.com/upgrades" target="_blank" rel="noopener">solana.com/upgrades</a> + governance votes · checked Nov 7, 2026</span></div>
 <section class="grid" id="upgradeGrid"></section>
 <div id="upgradeShipped"></div>
@@ -874,7 +909,7 @@
 </section>
 
 <!-- ------------------------------------- trending news | monthly highlights -->
-<div class="duo">
+<div class="duo" id="nav-news">
   <div>
     <div class="shead"><h2>Trending on Solana</h2><span class="rule"></span><span class="asof" id="newsAsOf"></span></div>
     <section class="grid">
@@ -3565,7 +3600,7 @@ function setLevered(on, { scroll = false } = {}) {
     // silently ignored in some embedded viewers, and a link that lands nowhere
     // is worse than one that lands without an animation. scrollIntoView is out
     // for the same reason — it no-ops when the target is already on screen.
-    if (el) scrollTo(0, el.getBoundingClientRect().top + scrollY - 10);
+    if (el) scrollTo(0, el.getBoundingClientRect().top + scrollY - 10 - ($('snav')?.offsetHeight || 0));
   }
 }
 $('leveredBtn').addEventListener('click', () => setLevered(!state.levered));
@@ -4502,6 +4537,43 @@ async function loadHighlights() {
     renderHighlights(null);
   }
 }
+
+
+/* ------------------------------------------------------------ section nav */
+(function sectionNav() {
+  const nav = $('snav');
+  if (!nav) return;
+  const btns = [...nav.querySelectorAll('button[data-go]')];
+  const offset = () => nav.getBoundingClientRect().height + 8;
+  btns.forEach(b => b.addEventListener('click', () => {
+    const el = document.getElementById(b.dataset.go);
+    if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - offset(), behavior: 'smooth' });
+  }));
+  let cur = null, ticking = false;
+  const spy = () => {
+    ticking = false;
+    const line = offset() + 40;
+    let pick = btns[0];
+    for (const b of btns) {
+      const el = document.getElementById(b.dataset.go);
+      if (el && el.getBoundingClientRect().top <= line) pick = b;
+    }
+    // At the very bottom the last section may never reach the line.
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) pick = btns[btns.length - 1];
+    if (pick === cur) return;
+    if (cur) cur.removeAttribute('aria-current');
+    cur = pick;
+    if (cur) {
+      cur.setAttribute('aria-current', 'true');
+      // Keep the active pill visible when the bar scrolls sideways on a phone.
+      const row = nav.firstElementChild, r = cur.getBoundingClientRect(), rr = row.getBoundingClientRect();
+      if (r.left < rr.left || r.right > rr.right) row.scrollLeft = cur.offsetLeft - 18;
+    }
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+  addEventListener('resize', spy);
+  spy();
+})();
 
 /* ------------------------------------------------------------------- boot */
 (async function boot() {
