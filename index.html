@@ -548,8 +548,13 @@
   .q-filters .lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin-right: 3px; }
   .q-filters button.tgl { padding: 4px 10px; font-size: 12px; }
   .q-count { font-size: 12px; color: var(--mute); font-weight: 600; margin-left: auto; }
-  .q-list { border-top: 1px solid var(--line); }
-  .q-item { border-bottom: 1px solid var(--line); scroll-margin-top: 64px; }
+  /* About ten rows, then the list scrolls inside its own box so the page
+     below stays one flick away. */
+  .q-list { border: 1px solid var(--line); border-radius: 12px; background: rgba(3, 8, 21, 0.35);
+            max-height: min(540px, 70vh); overflow-y: auto; position: relative; overscroll-behavior: contain;
+            padding: 0 10px; scrollbar-width: thin; scrollbar-color: rgba(143,165,212,0.35) transparent; }
+  .q-list .q-item:last-child { border-bottom: 0; }
+  .q-item { border-bottom: 1px solid var(--line); scroll-margin-top: 8px; }
   .q-item > summary { list-style: none; cursor: pointer; display: grid; align-items: center; gap: 4px 12px;
                       grid-template-columns: 12px minmax(0, 1fr) auto; padding: 10px 4px; }
   .q-item > summary::-webkit-details-marker { display: none; }
@@ -4078,7 +4083,13 @@ function qJump(id) {
   try { localStorage.setItem(Q_OPEN, 'true'); } catch { /* private mode */ }
   renderQuantum();
   const el = document.getElementById('q-' + id);
-  if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  if (!el) return;
+  el.open = true;
+  // Scroll the inner box to the entry, and the page to the box, under the nav.
+  const list = el.closest('.q-list');
+  if (list) list.scrollTop = el.offsetTop;
+  const top = (list || el).getBoundingClientRect().top + scrollY - ($('snav')?.offsetHeight || 0) - 12;
+  scrollTo({ top, behavior: 'smooth' });
 }
 
 function wireQuantum() {
