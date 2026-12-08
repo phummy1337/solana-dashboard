@@ -74,6 +74,12 @@
          font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
 
+  /* Page column: on wide screens the content stops at 1360px and centres, so
+     rows stay scannable. The ticker and the nav's backdrop still run full width;
+     the modals are fixed overlays and stay out of it. */
+  body > :not(.marquee):not(.snav):not(#fsBackdrop):not(#cardModal):not(script) {
+    width: 100%; max-width: 1360px; margin-left: auto; margin-right: auto; }
+  .snav-in { max-width: 1360px; margin: 0 auto; }
   /* sticky section nav */
   .snav { position: sticky; top: 0; z-index: 40; margin-top: 22px;
           background: rgba(6, 14, 38, 0.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -3950,7 +3956,8 @@ const U_CARD = u => `
       <div class="udesc">${u.desc}</div>
     </div>`;
 
-const U_SHIPPED_OPEN = 'sos.upgradesShipped';
+// Starts closed on every visit; opening it lasts only until the page reloads.
+let uShippedOpen = false;
 
 function renderUpgrades() {
   const ahead = UPGRADES.filter(u => u.status !== 'live');
@@ -3959,8 +3966,7 @@ function renderUpgrades() {
 
   const wrap = $('upgradeShipped');
   if (!wrap) return;
-  let open = false;
-  try { open = JSON.parse(localStorage.getItem(U_SHIPPED_OPEN) || 'false'); } catch { /* private mode */ }
+  const open = uShippedOpen;
 
   // The heading rides inside a .grid so it inherits whatever horizontal padding
   // applies at this width — hardcoding 48px lined up on a wide screen and sat
@@ -3975,7 +3981,7 @@ function renderUpgrades() {
     </section>
     <section class="grid ushipped-grid"${open ? '' : ' hidden'}>${shipped.map(U_CARD).join('')}</section>`;
   wrap.querySelector('.ushipped-head').addEventListener('click', () => {
-    try { localStorage.setItem(U_SHIPPED_OPEN, JSON.stringify(!open)); } catch { /* private mode */ }
+    uShippedOpen = !open;
     renderUpgrades();
   });
 }
@@ -4563,6 +4569,7 @@ async function loadHighlights() {
 
 
 /* ------------------------------------------------------------ section nav */
+try { localStorage.removeItem('sos.upgradesShipped'); } catch { /* private mode */ }
 (function sectionNav() {
   const nav = $('snav');
   if (!nav) return;
