@@ -55,7 +55,10 @@
     --line-2: rgba(143, 165, 212, 0.08);
     --neg:    #FF6B6B;
   }
-  html, body { height: 100%; margin: 0; background: #030815; overflow-x: clip; }
+  /* body grows with the page (not pinned to 100%) so the sticky section nav
+     can travel the whole way down; the gradient stays one screen tall. */
+  html, body { margin: 0; background: #030815; overflow-x: clip; }
+  html { height: 100%; }
   body {
     background:
       radial-gradient(80% 50% at 20% 0%, rgba(40,70,140,0.30) 0%, transparent 55%) fixed,
@@ -63,12 +66,27 @@
     font-family: Syne, system-ui, sans-serif;
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
+    background-repeat: no-repeat; background-size: 100% 100vh;
     display: flex; flex-direction: column; min-height: 100vh;
   }
   /* Numerals fall back to a system face for tabular alignment — Syne's figures wander. */
   .num { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
          font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
+
+  /* sticky section nav */
+  .snav { position: sticky; top: 0; z-index: 40; margin-top: 22px;
+          background: rgba(6, 14, 38, 0.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+          border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
+  .snav-in { display: flex; gap: 4px; padding: 8px 48px; overflow-x: auto; scrollbar-width: none; }
+  .snav-in::-webkit-scrollbar { display: none; }
+  .snav button { flex: none; font: 700 11.5px Syne; letter-spacing: .07em; text-transform: uppercase;
+                 color: var(--mute); background: none; border: 1px solid transparent; border-radius: 9px;
+                 padding: 6px 11px; cursor: pointer; white-space: nowrap; }
+  .snav button:hover { color: var(--ink); }
+  .snav button[aria-current="true"] { color: var(--ink); border-color: rgba(249,115,22,0.55); background: rgba(249,115,22,0.10); }
+  .snav button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+  @media (max-width: 760px) { .snav-in { padding: 7px 18px; } .snav button { padding: 5px 9px; font-size: 11px; } }
   /* headline marquee */
   .marquee { flex: none; overflow: hidden; background: rgba(13, 26, 52, 0.7); border-bottom: 1px solid var(--line-2); }
   .marquee-track { display: inline-flex; white-space: nowrap; will-change: transform;
@@ -313,7 +331,8 @@
                     color: #12100B; background: var(--orange); border-radius: 8px; padding: 2px 8px; margin-left: 8px; }
   /* upgrade cards */
   .uchip { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
-           border-radius: 9px; padding: 3px 9px; white-space: nowrap; flex: none; }
+           border-radius: 9px; padding: 3px 9px; max-width: 100%; flex: 0 1 auto;
+           white-space: normal; overflow-wrap: break-word; line-height: 1.35; }
   .uchip.live    { color: #052E1C; background: var(--mint); }
   .uchip.pending { color: #12100B; background: var(--orange); }
   .uchip.dev     { color: #0B1430; background: var(--peri); }
@@ -508,6 +527,65 @@
   .ushipped-head[aria-expanded="true"] .tp-caret { transform: rotate(90deg); }
   .ushipped-n { color: var(--peri); opacity: .7; letter-spacing: 0; }
   .ushipped-grid { margin-top: 10px; }
+
+  /* quantum readiness — one section, collapsed to a summary until opened */
+  .q-intro { font-size: 13.5px; color: var(--peri); font-weight: 600; line-height: 1.5; max-width: 980px; }
+  .q-intro b { color: var(--ink); font-weight: 700; }
+  .q-band { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+  @media (max-width: 760px) { .q-band { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .q-tile { border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; background: var(--panel); }
+  .q-tile .k { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+  .q-tile .v { font-size: 22px; font-weight: 700; margin-top: 3px; }
+  .q-tile .s { font-size: 11.5px; color: var(--peri); font-weight: 600; margin-top: 1px; }
+  .q-tile.t-live .v { color: var(--mint); }  .q-tile.t-dev .v { color: var(--orange); }
+  .q-tile.t-res .v { color: #38BDF8; }
+  .q-bar { display: flex; height: 8px; border-radius: 6px; overflow: hidden; margin-top: 12px; background: var(--line); }
+  .q-bar span { display: block; height: 100%; }
+  .q-open { margin-top: 12px; }
+  .q-body[hidden] { display: none; }
+  .q-filters { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 6px 0 12px; }
+  .q-filters .grp { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .q-filters .lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin-right: 3px; }
+  .q-filters button.tgl { padding: 4px 10px; font-size: 12px; }
+  .q-count { font-size: 12px; color: var(--mute); font-weight: 600; margin-left: auto; }
+  /* About ten rows, then the list scrolls inside its own box so the page
+     below stays one flick away. */
+  .q-list { border: 1px solid var(--line); border-radius: 12px; background: rgba(3, 8, 21, 0.35);
+            max-height: min(540px, 70vh); overflow-y: auto; position: relative; overscroll-behavior: contain;
+            padding: 0 10px; scrollbar-width: thin; scrollbar-color: rgba(143,165,212,0.35) transparent; }
+  .q-list .q-item:last-child { border-bottom: 0; }
+  .q-item { border-bottom: 1px solid var(--line); scroll-margin-top: 8px; }
+  .q-item > summary { list-style: none; cursor: pointer; display: grid; align-items: center; gap: 4px 12px;
+                      grid-template-columns: 12px minmax(0, 1fr) auto; padding: 10px 4px; }
+  .q-item > summary::-webkit-details-marker { display: none; }
+  .q-item > summary:hover .q-name { color: var(--ink); }
+  .q-item > summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 6px; }
+  .q-item[open] > summary .tp-caret { transform: rotate(90deg); }
+  .q-item .tp-caret { color: var(--peri); font-size: 10px; }
+  .q-name { font-size: 13.5px; font-weight: 700; color: #DCE4F3; min-width: 0; }
+  .q-track { font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; margin-left: 8px; white-space: nowrap; }
+  .q-track.protocol { color: var(--orange); } .q-track.ecosystem { color: var(--mint); } .q-track.research { color: #38BDF8; }
+  .q-chip { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; border-radius: 9px;
+            padding: 3px 9px; max-width: 260px; text-align: right; white-space: normal; overflow-wrap: break-word; line-height: 1.35; }
+  .q-chip.live { color: #052E1C; background: var(--mint); }
+  .q-chip.dev  { color: #12100B; background: var(--orange); }
+  .q-chip.res  { color: #04222E; background: #38BDF8; }
+  .q-chip.off  { color: var(--peri); background: rgba(143,165,212,0.14); }
+  @media (max-width: 640px) {
+    .q-item > summary { grid-template-columns: 12px minmax(0, 1fr); }
+    .q-chip { grid-column: 2; justify-self: start; text-align: left; max-width: 100%; }
+    .q-count { margin-left: 0; width: 100%; }
+  }
+  .q-detail { padding: 2px 4px 16px 28px; }
+  .q-aka { font-size: 12.5px; color: var(--mute); font-weight: 600; font-style: italic; margin-bottom: 8px; }
+  .q-detail p { font-size: 13px; color: var(--peri); font-weight: 600; line-height: 1.55; margin: 0 0 8px; max-width: 900px; }
+  .q-meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 18px; margin: 10px 0; max-width: 900px; }
+  .q-meta div { font-size: 12.5px; color: #DCE4F3; font-weight: 600; line-height: 1.4; }
+  .q-meta span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+  .q-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .q-links a { font-size: 12px; font-weight: 600; color: var(--peri); border: 1px solid var(--line-2); background: var(--panel);
+               border-radius: 8px; padding: 3px 9px; text-decoration: none; }
+  .q-links a:hover { color: var(--ink); border-color: var(--orange); }
   .tp-cat { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
             background: none; border: 0; cursor: pointer;
             font: 700 10px Syne; letter-spacing: .08em; text-transform: uppercase;
@@ -589,6 +667,23 @@
   </div>
 </header>
 
+<!-- ------------------------------------------------------- section nav -->
+<!-- Buttons, not #hash links: #price is already a shareable chart state. -->
+<nav class="snav" id="snav" aria-label="Sections">
+  <div class="snav-in">
+    <button type="button" data-go="price">Price</button>
+    <button type="button" data-go="nav-activity">Activity</button>
+    <button type="button" data-go="nav-trends">Trends</button>
+    <button type="button" data-go="nav-returns">Monthly Returns</button>
+    <button type="button" data-go="nav-season">vs History</button>
+    <button type="button" data-go="nav-yields">Yields</button>
+    <button type="button" data-go="nav-health">Network</button>
+    <button type="button" data-go="nav-upgrades">Upgrades</button>
+    <button type="button" data-go="quantum">Quantum</button>
+    <button type="button" data-go="nav-news">News &amp; Highlights</button>
+  </div>
+</nav>
+
 <!-- ---------------------------------------------------------------- price -->
 <div class="shead" id="price">
   <h2>Price &amp; Returns</h2><span class="rule"></span>
@@ -608,7 +703,7 @@
 </section>
 
 <!-- -------------------------- activity tiles (left) · price chart (right) -->
-<div class="split">
+<div class="split" id="nav-activity">
   <div class="split-left">
     <div class="shead">
       <h2 id="actTitle">Daily Snapshot</h2>
@@ -669,7 +764,7 @@
 </div>
 
 <!-- ------------------------------------------------------- activity trend -->
-<div class="shead">
+<div class="shead" id="nav-trends">
   <h2>Cross-Chain Trends</h2>
   <span class="rule"></span>
   <span class="trend-ctl small gset">
@@ -696,7 +791,7 @@
 <div id="cardModal" role="dialog" aria-modal="true"><button class="tgl" id="cardModalClose">✕ Close</button><div id="cardModalBody"></div></div>
 
 <!-- ------------------------------------------------- SOL monthly seasonality -->
-<div class="shead"><h2>SOL Monthly Returns Since Inception</h2><span class="rule"></span>
+<div class="shead" id="nav-returns"><h2>SOL Monthly Returns Since Inception</h2><span class="rule"></span>
   <button class="tgl" id="seasonDl" title="Download as PNG">⤓ PNG</button></div>
 <section class="grid">
   <div class="panel" style="grid-column: 1 / -1;">
@@ -706,7 +801,7 @@
 </section>
 
 <!-- ------------------------------------------ SOL seasonality path overlay -->
-<div class="shead"><h2>SOL This Period vs History</h2><span class="rule"></span>
+<div class="shead" id="nav-season"><h2>SOL This Period vs History</h2><span class="rule"></span>
   <span class="trend-ctl small">
     <select class="rsel" id="seasonMode" aria-label="Period to compare">
       <option value="year">Year to date</option>
@@ -731,7 +826,7 @@
 </section>
 
 <!-- ------------------------------------------------- yield-bearing stables -->
-<div class="shead"><h2>Top Yields on Solana</h2><span class="rule"></span></div>
+<div class="shead" id="nav-yields"><h2>Top Yields on Solana</h2><span class="rule"></span></div>
 <section class="grid">
   <div class="panel" style="grid-column: 1 / -1;">
     <div class="ysub">Dollar yields</div>
@@ -746,7 +841,7 @@
 </section>
 
 <!-- ---------------------------------------------------------- live health -->
-<div class="shead"><h2>Live Network Health</h2><span class="rule"></span><span class="asof">public Solana RPC</span></div>
+<div class="shead" id="nav-health"><h2>Live Network Health</h2><span class="rule"></span><span class="asof">public Solana RPC</span></div>
 <section class="grid">
   <div class="panel">
     <h3>Epoch Progress</h3>
@@ -768,7 +863,7 @@
     <div class="spark"><canvas id="tpsChart" role="img" aria-label="Transactions per second, last 12 hours"></canvas></div>
     <div class="legend">
       <span class="leg"><span class="sw" style="background:var(--orange)"></span>Total TPS</span>
-      <span class="leg"><span class="sw" style="background:var(--mint)"></span>Non-vote TPS</span>
+      <span class="leg" id="tpsLegNv"><span class="sw" style="background:var(--mint)"></span>Non-vote TPS</span>
     </div>
   </div>
 
@@ -806,13 +901,20 @@
 </section>
 
 <!-- ------------------------------------------------------ network upgrades -->
-<div class="shead"><h2>Network Upgrades</h2><span class="rule"></span>
+<div class="shead" id="nav-upgrades"><h2>Network Upgrades</h2><span class="rule"></span>
   <span class="asof">per <a href="https://solana.com/upgrades" target="_blank" rel="noopener">solana.com/upgrades</a> + governance votes · checked Nov 7, 2026</span></div>
 <section class="grid" id="upgradeGrid"></section>
 <div id="upgradeShipped"></div>
 
+<!-- ---------------------------------------------------- quantum readiness -->
+<div class="shead" id="quantum"><h2>Quantum Readiness</h2><span class="rule"></span>
+  <span class="asof" id="qAsOf">hand-curated · sources linked</span></div>
+<section class="grid">
+  <div class="panel" style="grid-column: 1 / -1;" id="qPanel"><div class="q-intro">Loading the quantum tracker…</div></div>
+</section>
+
 <!-- ------------------------------------- trending news | monthly highlights -->
-<div class="duo">
+<div class="duo" id="nav-news">
   <div>
     <div class="shead"><h2>Trending on Solana</h2><span class="rule"></span><span class="asof" id="newsAsOf"></span></div>
     <section class="grid">
@@ -3125,21 +3227,33 @@ async function loadNetwork() {
     // Samples arrive newest-first; oldest-first reads better on a time axis.
     const samples = (perf || []).slice().reverse();
     const nowMs = Date.now();
-    const newest = samples.length ? samples[samples.length - 1].slot : 0;
 
     const total = [], nonVote = [];
-    let sum = 0, peak = 0;
-    for (const s of samples) {
+    let sum = 0, peak = 0, same = 0;
+    // Each sample covers samplePeriodSecs back-to-back, so a sample's age is
+    // the summed periods of the ones after it. Projecting each one's slot gap
+    // at its own slot rate (the old way) let neighbours swap order once slot
+    // times started varying, and the line folded back on itself.
+    const ages = new Array(samples.length);
+    for (let i = samples.length - 1, age = 0; i >= 0; i--) {
+      ages[i] = age;
+      age += samples[i].samplePeriodSecs || 60;
+    }
+    samples.forEach((s, i) => {
       const secs = s.samplePeriodSecs || 60;
       const t = s.numTransactions / secs, nv = s.numNonVoteTransactions / secs;
-      // Timestamp each sample by walking back from now using its own slot rate.
-      const ageSecs = ((newest - s.slot) / Math.max(s.numSlots, 1)) * secs;
-      const x = nowMs - ageSecs * 1000;
+      const x = nowMs - ages[i] * 1000;
       total.push({ x, y: t }); nonVote.push({ x, y: nv });
+      if (s.numNonVoteTransactions === s.numTransactions) same++;
       sum += t; peak = Math.max(peak, t);
-    }
+    });
+    // Votes moved off-chain, so most samples now report non-vote == total and
+    // the second line just hides under the first. Drop it while that holds.
+    const nvHidden = samples.length > 0 && same / samples.length >= 0.8;
     tpsChart.data.datasets[0].data = total;
     tpsChart.data.datasets[1].data = nonVote;
+    tpsChart.data.datasets[1].hidden = nvHidden;
+    $('tpsLegNv').style.display = nvHidden ? 'none' : '';
     tpsChart.update();
 
     const latest = samples[samples.length - 1];
@@ -3503,7 +3617,7 @@ function setLevered(on, { scroll = false } = {}) {
     // silently ignored in some embedded viewers, and a link that lands nowhere
     // is worse than one that lands without an animation. scrollIntoView is out
     // for the same reason — it no-ops when the target is already on screen.
-    if (el) scrollTo(0, el.getBoundingClientRect().top + scrollY - 10);
+    if (el) scrollTo(0, el.getBoundingClientRect().top + scrollY - 10 - ($('snav')?.offsetHeight || 0));
   }
 }
 $('leveredBtn').addEventListener('click', () => setLevered(!state.levered));
@@ -3864,6 +3978,170 @@ function renderUpgrades() {
     try { localStorage.setItem(U_SHIPPED_OPEN, JSON.stringify(!open)); } catch { /* private mode */ }
     renderUpgrades();
   });
+}
+
+
+/* ------------------------------------------------------ quantum readiness */
+/* quantum.json is hand-curated like highlights.json: every entry carries its
+   own sources. The section stays a summary band until the reader opens it, so
+   47 entries do not push everything below it off the page. */
+const Q_OPEN = 'sos.quantumOpen';
+const Q_GROUP = {
+  activated: 'live', live: 'live', implemented: 'live',
+  accepted: 'dev', review: 'dev', draft: 'dev', prototype: 'dev', idea: 'dev',
+  research: 'res', discussion: 'res',
+  stagnant: 'off', withdrawn: 'off',
+};
+const Q_GROUP_LABEL = { live: 'Live today', dev: 'In development', res: 'Research & discussion', off: 'Shelved' };
+const Q_GROUP_COLOR = { live: 'var(--mint)', dev: 'var(--orange)', res: '#38BDF8', off: 'rgba(143,165,212,0.35)' };
+const Q_TRACK_LABEL = { protocol: 'Solana protocol', ecosystem: 'Built on Solana', research: 'Threat research' };
+const Q_LAYER_LABEL = { accounts: 'Accounts', transactions: 'Transactions', programs: 'Programs',
+                        networking: 'Networking', consensus: 'Consensus', cross_layer: 'Cross-layer' };
+const qState = { data: null, track: 'all', group: 'all', open: false };
+const qEsc = v => String(v ?? '').replace(/[&<>"']/g, c =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const qDate = d => {
+  if (!d) return '—';
+  const t = new Date(d + 'T00:00:00Z');
+  return isNaN(t) ? qEsc(d) : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+};
+
+function qItem(q) {
+  const g = Q_GROUP[q.status] || 'res';
+  const meta = [
+    ['Who', q.author], ['Kind', q.kind], ['Layer', Q_LAYER_LABEL[q.layer] || q.layer],
+    ['Algorithms', (q.algorithms || []).join(', ')], ['How it ships', q.mechanism],
+    ['First seen', qDate(q.proposed)], ['Last update', qDate(q.updated)],
+    ['What holders must do', q.migration],
+  ].filter(([, v]) => v && v !== '—' || v === '—');
+  const links = (q.links || []).map(l => {
+    const self = l.url.startsWith('#q-');
+    return `<a href="${qEsc(l.url)}"${self ? ' data-qjump="' + qEsc(l.url.slice(3)) + '"' : ' target="_blank" rel="noopener"'}>${qEsc(l.label)}${self ? '' : ' ↗'}</a>`;
+  }).join('');
+  return `
+    <details class="q-item" id="q-${qEsc(q.id)}">
+      <summary>
+        <span class="tp-caret">&#9656;</span>
+        <span class="q-name">${qEsc(q.name)}<span class="q-track ${q.scope}">${Q_TRACK_LABEL[q.scope] || ''}</span></span>
+        <span class="q-chip ${g}">${qEsc(q.statusLabel || q.status)}</span>
+      </summary>
+      <div class="q-detail">
+        ${q.aka ? `<div class="q-aka">${qEsc(q.aka)}</div>` : ''}
+        ${(q.desc || []).map(p => `<p>${qEsc(p)}</p>`).join('')}
+        <div class="q-meta">${meta.map(([k, v]) => `<div><span>${k}</span>${qEsc(v)}</div>`).join('')}</div>
+        <div class="q-links">${links}</div>
+      </div>
+    </details>`;
+}
+
+function renderQuantum() {
+  const panel = $('qPanel');
+  if (!panel) return;
+  const d = qState.data;
+  if (!d || !Array.isArray(d.items)) {
+    panel.innerHTML = '<div class="q-intro">The quantum tracker could not be loaded. Try refreshing the page.</div>';
+    return;
+  }
+  const items = d.items;
+  const by = k => items.filter(q => (Q_GROUP[q.status] || 'res') === k).length;
+  const solana = items.filter(q => q.scope !== 'research');
+  const n = { live: by('live'), dev: by('dev'), res: by('res'), off: by('off') };
+  if (d.checked) $('qAsOf').textContent = `hand-curated · sources linked · checked ${qDate(d.checked)}`;
+
+  const tracks = [['all', 'All'], ...Object.entries(Q_TRACK_LABEL)];
+  const groups = [['all', 'All'], ...Object.entries(Q_GROUP_LABEL)];
+  const shown = items.filter(q =>
+    (qState.track === 'all' || q.scope === qState.track) &&
+    (qState.group === 'all' || (Q_GROUP[q.status] || 'res') === qState.group));
+  const btn = (kind, [v, label]) =>
+    `<button type="button" class="tgl" data-q${kind}="${v}" aria-pressed="${qState[kind] === v}">${label}</button>`;
+
+  panel.innerHTML = `
+    <div class="q-intro">No quantum computer can break Solana's Ed25519 keys today, and published estimates put one
+      years away. This tracks the work to be ready first: <b>changes to Solana itself</b>,
+      <b>projects building post-quantum tools on Solana</b>, and <b>the research</b> that sets the timeline.</div>
+    <div class="q-band">
+      <div class="q-tile"><div class="k">Tracked</div><div class="v">${items.length}</div>
+        <div class="s">${solana.filter(q => q.scope === 'protocol').length} protocol · ${solana.filter(q => q.scope === 'ecosystem').length} ecosystem · ${items.length - solana.length} research</div></div>
+      <div class="q-tile t-live"><div class="k">Live today</div><div class="v">${n.live}</div>
+        <div class="s">activated, deployed or merged</div></div>
+      <div class="q-tile t-dev"><div class="k">In development</div><div class="v">${n.dev}</div>
+        <div class="s">drafts, prototypes and open proposals</div></div>
+      <div class="q-tile t-res"><div class="k">Research</div><div class="v">${n.res}</div>
+        <div class="s">papers, roadmaps and discussion${n.off ? ` · ${n.off} shelved` : ''}</div></div>
+    </div>
+    <div class="q-bar" role="img" aria-label="${Object.keys(n).map(k => `${Q_GROUP_LABEL[k]} ${n[k]}`).join(', ')}">
+      ${Object.keys(n).map(k => n[k] ? `<span style="width:${(100 * n[k] / items.length).toFixed(2)}%;background:${Q_GROUP_COLOR[k]}" title="${Q_GROUP_LABEL[k]}: ${n[k]}"></span>` : '').join('')}
+    </div>
+    <div class="q-open">
+      <button type="button" class="ushipped-head" aria-expanded="${qState.open}" aria-controls="qBody">
+        <span class="tp-caret">&#9656;</span>
+        ${qState.open ? 'Hide the tracker' : 'Explore the tracker'}
+        <span class="ushipped-n">${items.length}</span>
+      </button>
+    </div>
+    <div class="q-body" id="qBody"${qState.open ? '' : ' hidden'}>
+      <div class="q-filters">
+        <div class="grp"><span class="lbl">Track</span>${tracks.map(t => btn('track', t)).join('')}</div>
+        <div class="grp"><span class="lbl">Status</span>${groups.map(g => btn('group', g)).join('')}</div>
+        <span class="q-count">${shown.length} of ${items.length} shown</span>
+      </div>
+      <div class="q-list">${shown.map(qItem).join('') || '<div class="q-intro" style="padding:14px 4px">Nothing matches these filters.</div>'}</div>
+    </div>`;
+}
+
+function qJump(id) {
+  qState.open = true; qState.track = 'all'; qState.group = 'all';
+  try { localStorage.setItem(Q_OPEN, 'true'); } catch { /* private mode */ }
+  renderQuantum();
+  const el = document.getElementById('q-' + id);
+  if (!el) return;
+  el.open = true;
+  // Scroll the inner box to the entry, and the page to the box, under the nav.
+  const list = el.closest('.q-list');
+  if (list) list.scrollTop = el.offsetTop;
+  const top = (list || el).getBoundingClientRect().top + scrollY - ($('snav')?.offsetHeight || 0) - 12;
+  scrollTo({ top, behavior: 'smooth' });
+}
+
+function wireQuantum() {
+  const panel = $('qPanel');
+  if (!panel || panel.dataset.wired) return;
+  panel.dataset.wired = '1';
+  panel.addEventListener('click', e => {
+    const head = e.target.closest('.ushipped-head');
+    if (head) {
+      qState.open = !qState.open;
+      try { localStorage.setItem(Q_OPEN, JSON.stringify(qState.open)); } catch { /* private mode */ }
+      renderQuantum();
+      return;
+    }
+    const t = e.target.closest('[data-qtrack],[data-qgroup]');
+    if (t) {
+      if (t.dataset.qtrack) qState.track = t.dataset.qtrack;
+      if (t.dataset.qgroup) qState.group = t.dataset.qgroup;
+      renderQuantum();
+      return;
+    }
+    const j = e.target.closest('[data-qjump]');
+    if (j) { e.preventDefault(); qJump(j.dataset.qjump); }
+  });
+}
+
+async function loadQuantum() {
+  try { qState.open = JSON.parse(localStorage.getItem(Q_OPEN) || 'false'); } catch { /* private mode */ }
+  wireQuantum();
+  try {
+    const r = await fetch('quantum.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`quantum.json HTTP ${r.status}`);
+    qState.data = await r.json();
+  } catch (e) {
+    console.warn('quantum.json load failed', e);
+  }
+  renderQuantum();
+  // A shared link to one entry (#q-simd-0385) opens the tracker on it.
+  const m = location.hash.match(/^#q-(.+)$/);
+  if (m && qState.data) qJump(decodeURIComponent(m[1]));
 }
 
 /* ------------------------------------------------------------- marquee */
@@ -4283,11 +4561,48 @@ async function loadHighlights() {
   }
 }
 
+
+/* ------------------------------------------------------------ section nav */
+(function sectionNav() {
+  const nav = $('snav');
+  if (!nav) return;
+  const btns = [...nav.querySelectorAll('button[data-go]')];
+  const offset = () => nav.getBoundingClientRect().height + 8;
+  btns.forEach(b => b.addEventListener('click', () => {
+    const el = document.getElementById(b.dataset.go);
+    if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - offset(), behavior: 'smooth' });
+  }));
+  let cur = null, ticking = false;
+  const spy = () => {
+    ticking = false;
+    const line = offset() + 40;
+    let pick = btns[0];
+    for (const b of btns) {
+      const el = document.getElementById(b.dataset.go);
+      if (el && el.getBoundingClientRect().top <= line) pick = b;
+    }
+    // At the very bottom the last section may never reach the line.
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) pick = btns[btns.length - 1];
+    if (pick === cur) return;
+    if (cur) cur.removeAttribute('aria-current');
+    cur = pick;
+    if (cur) {
+      cur.setAttribute('aria-current', 'true');
+      // Keep the active pill visible when the bar scrolls sideways on a phone.
+      const row = nav.firstElementChild, r = cur.getBoundingClientRect(), rr = row.getBoundingClientRect();
+      if (r.left < rr.left || r.right > rr.right) row.scrollLeft = cur.offsetLeft - 18;
+    }
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+  addEventListener('resize', spy);
+  spy();
+})();
+
 /* ------------------------------------------------------------------- boot */
 (async function boot() {
   renderUptime();
   renderUpgrades();
-  await Promise.all([loadData(), loadNetwork(), loadSupply(), loadHighlights()]);
+  await Promise.all([loadData(), loadNetwork(), loadSupply(), loadHighlights(), loadQuantum()]);
   await extendPriceSeries();
   tickSpotPrice();
   // After loadData, so state.dfdv exists and the button is no longer hidden.
