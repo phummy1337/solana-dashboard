@@ -1,0 +1,2443 @@
+{
+ "checked": "2026-12-08",
+ "note": "Hand-curated. Each entry cites its sources; update by editing this file.",
+ "items": [
+  {
+   "id": "simd-0385",
+   "name": "SIMD-0385 — Transaction v1 format",
+   "aka": "Transaction V1 Format: new wire format with a 4,096-byte limit, no lookup tables, header-level compute budget",
+   "scope": "protocol",
+   "status": "activated",
+   "statusLabel": "Activated on mainnet (Sept 15, 2026)",
+   "desc": [
+    "SIMD-0385 defines a new transaction format, v1, split out of the larger-transactions proposal (SIMD-0296). It drops address lookup tables, moves compute-budget requests into the transaction header, and allows serialized transactions of up to 4,096 bytes instead of 1,232. It is not post-quantum work in itself: its signature field is still a list of 64-byte Ed25519 signatures. But it is the container every Solana post-quantum transaction design builds on. Anza's April 2026 checklist lists it with SIMD-0296 as the transaction-size step, and SIMD-0759 (typed transaction signers) extends v1 so a transaction can be signed with Falcon-512 or ML-DSA-44 instead.",
+    "The feature gate (txv1aq4pp281K9um3tnPgkfX8UqtFT6wcVW3hNezGLL) activated at slot 447,120,000 in epoch 1035, whose first block is timestamped September 15, 2026 (01:04 UTC); this tracker read the feature account from mainnet RPC. The SIMD repo marked it Activated on October 28, 2026 (PR #710). For SOL holders, the practical effect is room for bigger signatures and proofs, including Winternitz vault signatures, in a single transaction; accounts are still Ed25519 keys."
+   ],
+   "author": "Jacob Creech, Andrew Fitzgerald (Anza)",
+   "proposed": "2025-10-25",
+   "updated": "2026-10-28",
+   "algorithms": [
+    "n/a (format; signatures still Ed25519)"
+   ],
+   "kind": "Enabler (transaction size)",
+   "layer": "transactions",
+   "mechanism": "Feature-gated transaction format (v1)",
+   "migration": "Not applicable: v1 is optional; legacy and v0 transactions continue to work.",
+   "links": [
+    {
+     "label": "SIMD PR #385",
+     "type": "pull_request",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/385"
+    },
+    {
+     "label": "SIMD-0385 text",
+     "type": "simd",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0385-transaction-v1.md"
+    },
+    {
+     "label": "Feature gate account on mainnet",
+     "type": "other",
+     "url": "https://explorer.solana.com/address/txv1aq4pp281K9um3tnPgkfX8UqtFT6wcVW3hNezGLL"
+    },
+    {
+     "label": "SIMD PR #710: Mark SIMDs as Activated",
+     "type": "pull_request",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/710"
+    },
+    {
+     "label": "Anza post-quantum checklist",
+     "type": "blog",
+     "url": "https://www.anza.xyz/blog/securing-solana-against-a-powerful-quantum-adversary"
+    },
+    {
+     "label": "Companion size SIMD",
+     "type": "self",
+     "url": "#q-simd-0296"
+    },
+    {
+     "label": "Typed (post-quantum) signers extend v1",
+     "type": "self",
+     "url": "#q-simd-0759"
+    }
+   ]
+  },
+  {
+   "id": "firedancer-quic-pq-key-shares",
+   "name": "Firedancer — QUIC support for post-quantum key-exchange handshakes",
+   "aka": "quic: support TLS message fragmentation (Firedancer PR #3725)",
+   "scope": "protocol",
+   "status": "implemented",
+   "statusLabel": "Merged in Firedancer (Dec 2024)",
+   "desc": [
+    "Solana validators receive transactions and talk to each other over QUIC, which uses a TLS 1.3 handshake. Post-quantum key exchange uses much larger key shares than classic elliptic-curve key exchange, which can push the first handshake message past a single packet. In December 2024 Firedancer merged a change to its own QUIC implementation so it can reassemble TLS handshake messages split across packets, described by its author as supporting \"oversize key shares as used in post-quantum key exchange\" algorithms. It is groundwork: the PR does not name an algorithm and does not by itself turn on post-quantum key exchange on Solana's network.",
+    "It addresses \"harvest now, decrypt later\" confidentiality of connections rather than the signature forgery that threatens accounts, and it says nothing about the Ed25519 certificates used to authenticate QUIC peers. Anza's December 2026 prototype cluster used ML-KEM key exchange between validators and lists replacing the QUIC key exchange as a next step, so this is the area where it would matter. It is not feature-gated and changes nothing for SOL holders."
+   ],
+   "author": "ripatel-fd (Firedancer)",
+   "proposed": "2024-12-18",
+   "updated": "2024-12-19",
+   "algorithms": [
+    "Post-quantum TLS key shares (algorithm not named in the PR)"
+   ],
+   "kind": "PQ key exchange (unspecified)",
+   "layer": "networking",
+   "mechanism": "Validator-client QUIC/TLS change (no feature gate)",
+   "migration": "Not applicable: transport-layer compatibility only.",
+   "links": [
+    {
+     "label": "Firedancer PR #3725",
+     "type": "pull_request",
+     "url": "https://github.com/firedancer-io/firedancer/pull/3725"
+    },
+    {
+     "label": "Anza prototype cluster (ML-KEM between validators)",
+     "type": "self",
+     "url": "#q-anza-pq-prototype-cluster"
+    }
+   ]
+  },
+  {
+   "id": "simd-0296",
+   "name": "SIMD-0296 — Larger transaction size (4,096 bytes)",
+   "aka": "Larger Transaction Size: from the 1,232-byte IPv6-MTU payload cap to 4,096 bytes over QUIC",
+   "scope": "protocol",
+   "status": "review",
+   "statusLabel": "Review (SIMD); 4,096 bytes live via v1",
+   "desc": [
+    "Since launch, a Solana transaction has been capped at 1,232 bytes so it fits in one IPv6 packet. Post-quantum signatures do not fit comfortably in that budget: a Falcon-512 signature is 666 bytes plus an 897-byte public key, against 64 and 32 bytes for Ed25519. SIMD-0296 raises the limit to 4,096 bytes, now that transactions travel over QUIC. Its motivation lists \"untruncated Winternitz one-time signatures\" (a hash-based quantum-resistant scheme used by vault programs) among the use cases the old cap blocks. The larger size is only available in the new v1 transaction format defined in the companion SIMD-0385, and the two were meant to share a feature gate.",
+    "Status note: the SIMD repo still lists SIMD-0296 as Review, but the 4,096-byte limit is live on mainnet for v1 transactions, because SIMD-0385's v1 specification sets that limit and its feature gate activated on September 15, 2026 (slot 447,120,000, epoch 1035). Anza's April 2026 checklist names SIMD-0296 and SIMD-0385 as the transaction-size step of its post-quantum plan. 4,096 bytes fits an ML-DSA-44 signature (2,420 bytes) but not an SLH-DSA-128s one (7,856 bytes); SIMD-0742 proposes doubling the v1 limit again. Larger transactions alone protect no one: they make post-quantum signatures possible to carry, not required."
+   ],
+   "author": "Jacob Creech, Andrew Fitzgerald (Anza)",
+   "proposed": "2025-06-05",
+   "updated": "2026-02-16",
+   "algorithms": [
+    "n/a (size limit; enables Falcon-512, ML-DSA-44, Winternitz)"
+   ],
+   "kind": "Enabler (transaction size)",
+   "layer": "transactions",
+   "mechanism": "Feature-gated transaction size increase, delivered through the v1 transaction format",
+   "migration": "Not applicable: a size limit; legacy and v0 transactions keep the 1,232-byte cap.",
+   "links": [
+    {
+     "label": "SIMD PR #296",
+     "type": "pull_request",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/296"
+    },
+    {
+     "label": "SIMD-0296 text",
+     "type": "simd",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0296-larger-transactions.md"
+    },
+    {
+     "label": "Anza post-quantum checklist (transactions step)",
+     "type": "blog",
+     "url": "https://www.anza.xyz/blog/securing-solana-against-a-powerful-quantum-adversary"
+    },
+    {
+     "label": "Unchained: v1 went live Sept 15, 2026 at 4,096 bytes",
+     "type": "news",
+     "url": "https://unchainedcrypto.com/solana-puts-a-date-on-quantum-defense-aiming-for-recovery-keys-on-mainnet-by-march-2027/"
+    },
+    {
+     "label": "v1 transaction format (activated)",
+     "type": "self",
+     "url": "#q-simd-0385"
+    },
+    {
+     "label": "Next increase to 8,192 bytes",
+     "type": "self",
+     "url": "#q-simd-0742"
+    }
+   ]
+  },
+  {
+   "id": "simd-0714",
+   "name": "SIMD-0714 — SVM vector intrinsics",
+   "aka": "Native vector intrinsics and 16 x 512-bit vector registers for sBPF (PR titled just 'SIMD')",
+   "scope": "protocol",
+   "status": "draft",
+   "statusLabel": "Draft (SIMD PR open)",
+   "desc": [
+    "Solana programs run on sBPF, which has no vector (SIMD) instructions, so heavy arithmetic such as post-quantum signature verification is expensive in compute units. SIMD-0714 adds sixteen 512-bit vector registers and a set of intrinsics that each compile to a single AVX-512 instruction on the validator, each costing 1 compute unit. Its motivation names post-quantum signature verification first, and argues the approach avoids needing a new per-algorithm syscall SIMD for every scheme (as SIMD-0461 tried for Falcon).",
+    "The authors' prototype (an sBPF fork by Temporal) reports Falcon-512 verification falling from 182,738 to 21,394 compute units (8.5x) and from 178 to 8.6 microseconds under JIT, and a Keccak-f[1600] permutation from 11,824 to 988 compute units, measured on an AMD Zen 5 server against Blueshift's scalar Falcon program. Authors include cavey, frank, ben, Philip Taffet (Jump), Dean Little (Blueshift) and Joe Caulfield (Anza). The PR was opened on October 30, 2026 and is still a Draft. For SOL holders it would make program-level post-quantum vaults and wallets much cheaper to use; it changes nothing about Ed25519 accounts."
+   ],
+   "author": "cavey, frank, ben, Philip Taffet (Jump), Dean Little (Blueshift), Joe Caulfield (Anza)",
+   "proposed": "2026-10-30",
+   "updated": "2026-12-02",
+   "algorithms": [
+    "Falcon-512 (benchmark)",
+    "Keccak-f[1600] (benchmark)"
+   ],
+   "kind": "Enabler (VM vector intrinsics)",
+   "layer": "programs",
+   "mechanism": "sBPF instruction-set extension (CALL_IMM vector intrinsics), feature-gated",
+   "migration": "Not applicable: a VM performance feature that makes program-level post-quantum verification cheaper.",
+   "links": [
+    {
+     "label": "SIMD PR #714",
+     "type": "pull_request",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/714"
+    },
+    {
+     "label": "Prototype sBPF fork",
+     "type": "reference_implementation",
+     "url": "https://github.com/temporalxyz/sbpf/tree/frank/src2"
+    },
+    {
+     "label": "Alternative path: Keccak-p[1600] syscall",
+     "type": "self",
+     "url": "#q-simd-0579"
+    },
+    {
+     "label": "Earlier Falcon-specific syscall",
+     "type": "self",
+     "url": "#q-simd-0461"
+    }
+   ]
+  },
+  {
+   "id": "simd-0742",
+   "name": "SIMD-0742 — Increase v1 transaction size to 8,192 bytes",
+   "aka": "Increase TxV1 Size Limit to 8192 Bytes",
+   "scope": "protocol",
+   "status": "draft",
+   "statusLabel": "Draft (SIMD merged to repo)",
+   "desc": [
+    "SIMD-0742 would double the maximum v1 transaction from 4,096 to 8,192 bytes behind a new feature gate; legacy and v0 transactions keep their 1,232-byte limit. Its own stated motivation is not quantum: it is to make room for up to 128 accounts, because v1 writes every 32-byte address inline. It was written by Andrew Fitzgerald (Anza) and merged into the SIMD repo on November 30, 2026 with status Draft, so it is neither accepted nor scheduled.",
+    "It matters for post-quantum work because SIMD-0759 (typed transaction signers) lists it as a hard dependency: a Falcon-512 signer adds 897 + 666 bytes and an ML-DSA-44 signer 1,312 + 2,420 bytes, which its authors say is only practical within an 8,192-byte limit. Anza's December 2026 post also says Phase 1 of the post-quantum plan includes raising the transaction size limit further, without naming a size or SIMD."
+   ],
+   "author": "Andrew Fitzgerald (Anza)",
+   "proposed": "2026-11-30",
+   "updated": "2026-11-30",
+   "algorithms": [
+    "n/a (size limit; enables Falcon-512, ML-DSA-44)"
+   ],
+   "kind": "Enabler (transaction size)",
+   "layer": "transactions",
+   "mechanism": "Feature-gated v1 transaction size increase",
+   "migration": "Not applicable: a size limit.",
+   "links": [
+    {
+     "label": "SIMD PR #742",
+     "type": "pull_request",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/742"
+    },
+    {
+     "label": "SIMD-0742 text",
+     "type": "simd",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0742-increase-txv1-size-limit.md"
+    },
+    {
+     "label": "Anza: Solana's Post-Quantum Path in the AI Era (further size increase in Phase 1)",
+     "type": "blog",
+     "url": "https://www.anza.xyz/blog/solanas-post-quantum-path-in-the-ai-era"
+    },
+    {
+     "label": "Depends on it: typed transaction signers",
+     "type": "self",
+     "url": "#q-simd-0759"
+    },
+    {
+     "label": "Current 4,096-byte v1 format",
+     "type": "self",
+     "url": "#q-simd-0385"
+    }
+   ]
+  },
+  {
+   "id": "anza-ed25519-pokos",
+   "name": "Anza — Ed25519 proof of knowledge of seed (PoKoS)",
+   "aka": "ed25519-pokos: STARK proof that you know the seed behind an Ed25519 key (anza-xyz/cryptography)",
+   "scope": "protocol",
+   "status": "prototype",
+   "statusLabel": "Experimental crate (merged; v2 PR open)",
+   "desc": [
+    "Every Solana wallet address is an Ed25519 public key, which a large quantum computer could turn back into a private key. But wallets made from a seed phrase derive that key by hashing a secret seed with SHA-512, and a quantum computer cannot invert the hash. PoKoS uses that gap: the owner produces a zero-knowledge proof, built only from hash functions (a Plonky3 STARK), that they know the seed behind their public key. Validators could accept that proof to attach a new post-quantum key to the same address, so funds would not have to move. The idea comes from Baldimtsi et al. (2025); Anza's version was merged as an experimental crate on April 8, 2026 (PR #10), reporting a 400,848-byte proof, 55 ms proving and 13 ms verification.",
+    "The first version had a documented gap: the link from the seed-derived secret to the public key was made with an ordinary Ed25519 signature, not inside the proof, because putting Ed25519 scalar multiplication in the STARK was not yet practical. A follow-up PR (#232, opened December 8, 2026) moves that step into the circuit, so one STARK proves the whole chain from seed to public key. Limits for holders: it only helps keys derived from a seed (no published path for imported raw keys), it is not wired into any validator or SIMD, and Anza says it only protects accounts if legacy Ed25519 signing is disabled once the threat is real. The Solana Foundation calls it the recovery path for seed-phrase wallets in its December 2026 roadmap."
+   ],
+   "author": "Anza (zz-sol; reviewed by Sam Kim)",
+   "proposed": "2026-04-07",
+   "updated": "2026-12-08",
+   "algorithms": [
+    "STARK (Plonky3, KoalaBear field, FRI, Keccak-256 Merkle commitments)",
+    "SHA-512"
+   ],
+   "kind": "Hash-based ZK proof (STARK)",
+   "layer": "accounts",
+   "mechanism": "Off-chain prover and verifier library; intended for a future account-migration protocol change",
+   "migration": "Not applicable yet: a migration tool; it only protects accounts if Ed25519 signing is later disabled.",
+   "links": [
+    {
+     "label": "anza-xyz/cryptography PR #10 (merged 2026-04-08)",
+     "type": "pull_request",
+     "url": "https://github.com/anza-xyz/cryptography/pull/10"
+    },
+    {
+     "label": "Crate source (experimental/ed25519-pokos)",
+     "type": "reference_implementation",
+     "url": "https://github.com/anza-xyz/cryptography/tree/master/experimental/ed25519-pokos"
+    },
+    {
+     "label": "PR #232: prove the Ed25519 public key in circuit (open)",
+     "type": "pull_request",
+     "url": "https://github.com/anza-xyz/cryptography/pull/232"
+    },
+    {
+     "label": "Post-Quantum Readiness in EdDSA Chains (ePrint 2025/1368)",
+     "type": "paper",
+     "url": "https://eprint.iacr.org/2025/1368"
+    },
+    {
+     "label": "Anza post describing the prototype",
+     "type": "blog",
+     "url": "https://www.anza.xyz/blog/securing-solana-against-a-powerful-quantum-adversary"
+    },
+    {
+     "label": "Unchained on the SF roadmap (PoKoS as the seed-phrase recovery path)",
+     "type": "news",
+     "url": "https://unchainedcrypto.com/solana-puts-a-date-on-quantum-defense-aiming-for-recovery-keys-on-mainnet-by-march-2027/"
+    },
+    {
+     "label": "Anza checklist",
+     "type": "self",
+     "url": "#q-anza-pq-checklist"
+    },
+    {
+     "label": "PQ Key Registry",
+     "type": "self",
+     "url": "#q-anza-pq-key-registry"
+    }
+   ]
+  },
+  {
+   "id": "anza-pq-prototype-cluster",
+   "name": "Anza — All-post-quantum Agave prototype cluster",
+   "aka": "Private test cluster: Falcon-512 transactions, shreds and gossip; Ax votes; ML-KEM validator connections",
+   "scope": "protocol",
+   "status": "prototype",
+   "statusLabel": "Private test cluster",
+   "desc": [
+    "Anza built a version of its Agave validator in which every signature the protocol uses is post-quantum: transactions, shreds (block propagation) and gossip signed with Falcon-512, consensus votes signed with the hash-based Ax scheme from Quantumglow, and validator-to-validator connections using ML-KEM key exchange authenticated with Falcon. On a private cluster of ten machines (eight validators, two load generators) it processed more than 26 million Falcon-signed transactions in a six-hour run on December 1, 2026, averaging about 18,400 TPS (rounded to 18,500 elsewhere) with ~118 ms block replay; the validators kept reaching consensus under load.",
+    "Anza lists the limits itself: plain transfers only, so not a mainnet projection; Ed25519 would likely be faster; ten machines cannot show bandwidth costs (666-byte vs 64-byte signatures) or consensus scaling, since hash-based votes do not combine into small certificates; and only the smallest lattice parameter set was tested. Next steps are higher security levels, hash-based schemes, replacing the QUIC key exchange, realistic workloads and then a public post-quantum cluster, with no dates. Date conflict: the Solana Foundation's roadmap, as reported by Unchained and Solana Compass, says the first post-quantum prototype cluster ran on October 11, 2026 at 18,500 TPS, while Anza's post describes the December 1 run; both may be true, but no primary source for the October run was found. No public code branch was found."
+   ],
+   "author": "Anza (Sam Kim)",
+   "proposed": "2026-10-11",
+   "updated": "2026-12-03",
+   "algorithms": [
+    "Falcon-512 (FN-DSA)",
+    "Ax (hash-based votes)",
+    "ML-KEM (key exchange)"
+   ],
+   "kind": "Lattice + hash (Falcon-512, ML-KEM, Ax)",
+   "layer": "cross_layer",
+   "mechanism": "Modified Agave build on a private test cluster",
+   "migration": "Not applicable: a test cluster, not a change to mainnet.",
+   "links": [
+    {
+     "label": "Anza: Solana's Post-Quantum Path in the AI Era (2026-12-03)",
+     "type": "blog",
+     "url": "https://www.anza.xyz/blog/solanas-post-quantum-path-in-the-ai-era"
+    },
+    {
+     "label": "Solana Foundation: Solana Is Going Post-Quantum",
+     "type": "blog",
+     "url": "https://solana.com/news/solana-is-going-post-quantum"
+    },
+    {
+     "label": "Solana Compass on the Anza post (Dec 1 run)",
+     "type": "news",
+     "url": "https://solanacompass.com/news/anza-details-solanas-post-quantum-key-registry-and-a-falcon-512-prototype-that-averaged-18400-tps"
+    },
+    {
+     "label": "Unchained on the SF roadmap (Oct 11 run)",
+     "type": "news",
+     "url": "https://unchainedcrypto.com/solana-puts-a-date-on-quantum-defense-aiming-for-recovery-keys-on-mainnet-by-march-2027/"
+    },
+    {
+     "label": "Votes use Quantumglow's Ax",
+     "type": "self",
+     "url": "#q-anza-quantumglow"
+    },
+    {
+     "label": "SF roadmap",
+     "type": "self",
+     "url": "#q-sf-going-post-quantum"
+    }
+   ]
+  },
+  {
+   "id": "sf-project-eleven-testnet",
+   "name": "Solana Foundation × Project Eleven — Threat assessment and PQ testnet",
+   "aka": "Project Eleven to Advance Post-Quantum Security for the Solana Network",
+   "scope": "protocol",
+   "status": "prototype",
+   "statusLabel": "Testnet prototype (Dec 2025)",
+   "desc": [
+    "Announced on December 16, 2025, the Solana Foundation engaged Project Eleven, a post-quantum security firm, to run a quantum threat assessment of Solana covering core infrastructure, user wallets, validator security and long-term cryptographic assumptions, including \"harvest now, decrypt later\" risks. Project Eleven also deployed a post-quantum signature system on a Solana testnet, which it said showed end-to-end quantum-resistant transactions are \"practical and scalable.\" It was the Foundation's first public post-quantum step, and the April 2026 readiness plan cited it as testing on a production-like testnet without major performance trade-offs.",
+    "The claims are the companies' own. Neither the announcement nor coverage named the signature scheme used (Cointelegraph said Solana did not answer that question), and no assessment report, code or benchmark figures were published. The Foundation said at the time that Solana did not need an immediate transition. For SOL holders it changed nothing on mainnet; its value is as early evidence that post-quantum signatures can run on Solana's stack."
+   ],
+   "author": "Project Eleven; Solana Foundation",
+   "proposed": "2025-12-16",
+   "updated": "2025-12-16",
+   "algorithms": [
+    "Undisclosed post-quantum signature scheme"
+   ],
+   "kind": "Threat assessment + testnet (scheme undisclosed)",
+   "layer": "cross_layer",
+   "mechanism": "Security assessment and testnet prototype; no protocol change",
+   "migration": "Not applicable: an assessment and a testnet, not a mainnet change.",
+   "links": [
+    {
+     "label": "Project Eleven announcement (PR Newswire)",
+     "type": "blog",
+     "url": "https://www.prnewswire.com/apac/news-releases/project-eleven-to-advance-post-quantum-security-for-the-solana-network-302642878.html"
+    },
+    {
+     "label": "Project Eleven blog",
+     "type": "blog",
+     "url": "https://www.projecteleven.com/blog/project-eleven-to-advance-post-quantum-security-for-the-solana-network"
+    },
+    {
+     "label": "Solana Foundation on X",
+     "type": "x",
+     "url": "https://x.com/SolanaFndn/status/2000948477568934084"
+    },
+    {
+     "label": "Cointelegraph coverage",
+     "type": "news",
+     "url": "https://cointelegraph.com/news/solana-bids-for-quantum-resistance-testnet-goes-post-quantum"
+    },
+    {
+     "label": "Unchained coverage",
+     "type": "news",
+     "url": "https://unchainedcrypto.com/solana-deploys-post-quantum-signatures-on-testnet/"
+    },
+    {
+     "label": "Later Foundation readiness plan",
+     "type": "self",
+     "url": "#q-sf-quantum-readiness"
+    }
+   ]
+  },
+  {
+   "id": "simd-0759",
+   "name": "SIMD-0759 — Typed transaction signers",
+   "aka": "Post-quantum fee payers and signers: Falcon-512 and ML-DSA-44 signatures in v1 transactions",
+   "scope": "protocol",
+   "status": "idea",
+   "statusLabel": "Idea (SIMD PR open)",
+   "desc": [
+    "Today every Solana transaction needs an Ed25519 signature from its fee payer, even when the funds it moves sit in a post-quantum vault program. SIMD-0759 points out the consequence: an attacker able to forge Ed25519 could drain or \"brick\" every fee payer a vault user funds, freezing the vault's assets even though they cannot steal them. The proposal extends v1 transactions (SIMD-0385) with typed signatures, so any signer, including the fee payer, can sign with Falcon-512 (scheme 0x01) or ML-DSA-44 (scheme 0x02), each switched on by its own feature gate. The signer's 32-byte address is derived, PDA-style, from the scheme and a hash of the public key, and must be off the Ed25519 curve so that no Ed25519 private key for it can exist. The public key and signature travel inline, so verification needs no on-chain state and addresses, the System Program and program interfaces stay unchanged. Typed signatures would be charged the same fee as Ed25519 to avoid discouraging migration.",
+    "It is opt-in: users would move funds to new typed-signer addresses, and migrating existing Ed25519 accounts (including ones whose keys are already exposed) is explicitly left to future proposals. Stateful hash-based schemes (Winternitz, XMSS) stay at the program level, and SLH-DSA and larger ML-DSA sets are left out because they leave little or no room in an 8,192-byte transaction. It depends on SIMD-0742 (8,192-byte v1 transactions). Authored by Dean Little (Blueshift) and Andrew Fitzgerald (Anza), the PR was opened on December 8, 2026 with status Idea; Anatoly Yakovenko commented the same day asking that it stay stateless."
+   ],
+   "author": "Dean Little (Blueshift), Andrew Fitzgerald (Anza)",
+   "proposed": "2026-12-08",
+   "updated": "2026-12-08",
+   "algorithms": [
+    "Falcon-512 (FN-DSA, padded)",
+    "ML-DSA-44"
+   ],
+   "kind": "Lattice (Falcon-512, ML-DSA-44)",
+   "layer": "accounts",
+   "mechanism": "Feature-gated v1 transaction extension (per-scheme gates) with scheme-derived off-curve signer addresses",
+   "migration": "Opt-in: users move funds to new typed-signer addresses; migration of existing Ed25519 accounts is left to future SIMDs.",
+   "links": [
+    {
+     "label": "SIMD PR #759",
+     "type": "pull_request",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/759"
+    },
+    {
+     "label": "Depends on: 8,192-byte v1 transactions",
+     "type": "self",
+     "url": "#q-simd-0742"
+    },
+    {
+     "label": "Extends: v1 transaction format",
+     "type": "self",
+     "url": "#q-simd-0385"
+    },
+    {
+     "label": "Anza checklist (fee payers stay drainable without account-model changes)",
+     "type": "self",
+     "url": "#q-anza-pq-checklist"
+    }
+   ]
+  },
+  {
+   "id": "simd-0579",
+   "name": "SIMD-0579 — Keccak-p[1600] syscall",
+   "aka": "sol_keccak_p1600: the core Keccak permutation (12 or 24 rounds) for SHAKE, TurboSHAKE and sponge constructions",
+   "scope": "protocol",
+   "status": "idea",
+   "statusLabel": "Idea (SIMD merged to repo)",
+   "desc": [
+    "SIMD-0579 adds a `sol_keccak_p1600` syscall that applies the Keccak-p[1600] permutation (24 rounds, or 12 for TurboSHAKE/KangarooTwelve) to a 200-byte state supplied by a program. Instead of one fixed hash, it exposes the shared building block behind SHA-3, SHAKE128/256 and other sponge constructions, so programs can build those cheaply. That matters for post-quantum cryptography: Falcon and ML-DSA both use SHAKE (Keccak) hashing inside verification, and the Solana Foundation's December 2026 roadmap says this change would halve the cost of verifying post-quantum signatures in programs, targeting Q1 2027. The SIMD document itself motivates it with SHAKE-256 and does not mention quantum.",
+    "Source note: two SIMD numbers circulate for this syscall. SIMD-0563 (PR #563, opened June 15, 2026 by zz-sol) was the first draft and was closed unmerged on July 27, 2026. SIMD-0579 (PR #579, by David Rubin of Jump with SK and ZZ) describes itself as \"based off of #563, but better formalized\"; it was merged into the SIMD repo on November 27, 2026, still with status Idea, meaning it is not yet accepted or scheduled. The syscall definition is already in Anza's solana-sdk (PR #838, merged July 28, 2026); no validator runtime implementation was found. For SOL holders, this is an enabler for post-quantum vaults and wallets built as programs, not a protection by itself."
+   ],
+   "author": "David Rubin (Jump), SK, ZZ",
+   "proposed": "2026-06-15",
+   "updated": "2026-11-27",
+   "algorithms": [
+    "Keccak-p[1600] (SHAKE256, TurboSHAKE)",
+    "Falcon-512 and ML-DSA (accelerated hash steps)"
+   ],
+   "kind": "Hash primitive (Keccak)",
+   "layer": "programs",
+   "mechanism": "Feature-gated SVM syscall",
+   "migration": "Not applicable: a building block that makes program-level post-quantum verification cheaper.",
+   "links": [
+    {
+     "label": "SIMD PR #579 (merged 2026-11-27)",
+     "type": "pull_request",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/579"
+    },
+    {
+     "label": "SIMD-0579 text",
+     "type": "simd",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0579-keccak-p1600-syscall.md"
+    },
+    {
+     "label": "Earlier draft SIMD-0563 (PR #563, closed unmerged)",
+     "type": "pull_request",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/563"
+    },
+    {
+     "label": "solana-sdk PR #838: define keccak_p syscall",
+     "type": "reference_implementation",
+     "url": "https://github.com/anza-xyz/solana-sdk/pull/838"
+    },
+    {
+     "label": "Solana Compass on the SF roadmap (Q1 2027 target, halves PQ verification cost)",
+     "type": "news",
+     "url": "https://solanacompass.com/news/solana-targets-post-quantum-asset-security-on-mainnet-by-march-31-2027"
+    },
+    {
+     "label": "Replaces the Falcon-specific syscall",
+     "type": "self",
+     "url": "#q-simd-0461"
+    },
+    {
+     "label": "Solana Foundation roadmap",
+     "type": "self",
+     "url": "#q-sf-going-post-quantum"
+    }
+   ]
+  },
+  {
+   "id": "anza-pq-key-registry",
+   "name": "Anza — PQ Key Registry (post-quantum recovery keys)",
+   "aka": "Native program mapping each Ed25519 address to a Merkle root of post-quantum backup keys; SF target March 31, 2027",
+   "scope": "protocol",
+   "status": "research",
+   "statusLabel": "Planned (no spec or SIMD yet)",
+   "desc": [
+    "The PQ Key Registry is the centrepiece of Solana's \"Phase 1: securing assets\" plan, described by Anza's Sam Kim on December 3, 2026. It would be a new native program in which a wallet records, for a refundable deposit of about 0.0014 SOL, a 32-byte Merkle root committing to one or more post-quantum public keys derived from its existing seed phrase, authorized by an ordinary Ed25519 signature. Nothing changes day to day. If Ed25519 were ever broken, Anza says the chain would stop accepting Ed25519 signatures (possibly after a coordinated halt) and validators would use the registry to let each wallet sign with its pre-registered post-quantum key, keeping the same address and funds. Registering under several schemes at once is meant to hedge against any one scheme failing.",
+    "Sources differ on the details. The Solana Foundation's roadmap, as reported by Unchained and Solana Compass, lists Falcon-512, ML-DSA-44 and SLH-DSA-128s as accepted backup schemes and targets devnet, testnet and mainnet in Q1 2027 (mainnet by March 31, 2027); Anza's post names Falcon-512, ML-DSA and the hash-based Ax as examples and gives no dates for the registry itself. No specification, SIMD or code had been published as of December 8, 2026. The only request so far is that exchanges and custodians prepare to register backup keys for the accounts they hold; a wallet that never registers would rely on the seed-proof path (PoKoS) or remain exposed."
+   ],
+   "author": "Anza (Sam Kim); Solana Foundation roadmap",
+   "proposed": "2026-12-03",
+   "updated": "2026-12-03",
+   "algorithms": [
+    "Falcon-512 (FN-DSA)",
+    "ML-DSA-44",
+    "SLH-DSA-128s (per SF roadmap)",
+    "Ax (hash-based, per Anza post)"
+   ],
+   "kind": "Multi-scheme (lattice + hash-based)",
+   "layer": "accounts",
+   "mechanism": "New native program (registry of Merkle-committed backup keys); later switch-over would need a protocol change",
+   "migration": "Opt-in registration now; Anza says Ed25519 signatures would be refused only if Ed25519 is actually broken.",
+   "links": [
+    {
+     "label": "Anza: Solana's Post-Quantum Path in the AI Era (2026-12-03)",
+     "type": "blog",
+     "url": "https://www.anza.xyz/blog/solanas-post-quantum-path-in-the-ai-era"
+    },
+    {
+     "label": "Solana Foundation: Solana Is Going Post-Quantum",
+     "type": "blog",
+     "url": "https://solana.com/news/solana-is-going-post-quantum"
+    },
+    {
+     "label": "Solana Compass on the Anza post",
+     "type": "news",
+     "url": "https://solanacompass.com/news/anza-details-solanas-post-quantum-key-registry-and-a-falcon-512-prototype-that-averaged-18400-tps"
+    },
+    {
+     "label": "Unchained on the SF roadmap (three schemes, Q1 2027)",
+     "type": "news",
+     "url": "https://unchainedcrypto.com/solana-puts-a-date-on-quantum-defense-aiming-for-recovery-keys-on-mainnet-by-march-2027/"
+    },
+    {
+     "label": "SF roadmap",
+     "type": "self",
+     "url": "#q-sf-going-post-quantum"
+    },
+    {
+     "label": "Seed-proof fallback",
+     "type": "self",
+     "url": "#q-anza-ed25519-pokos"
+    }
+   ]
+  },
+  {
+   "id": "anza-quantumglow",
+   "name": "Anza — Quantumglow (post-quantum Alpenglow)",
+   "aka": "Quantumglow: Will Solana's Performance Survive Quantum Computing? (Alpenglow whitepaper v1.2, section 5)",
+   "scope": "protocol",
+   "status": "research",
+   "statusLabel": "Research (whitepaper; SF target end-2027)",
+   "desc": [
+    "Alpenglow, Solana's consensus protocol since its October 2026 mainnet launch, has validators vote with BLS signatures and combines thousands of votes into one small certificate. BLS uses elliptic-curve pairings, so a quantum attacker could forge votes and fake confirmations on conflicting forks. Simply swapping in a post-quantum scheme does not work: Falcon-512 signatures are 666 bytes against a 192-byte BLS certificate, and no post-quantum scheme aggregates compactly. Quantumglow, published by Anza on July 30, 2026, redesigns around that. Votes use Ax (\"Alpenglow XMSS\"), a hash-based scheme in which validators exchange one-time public keys in advance so signatures skip Merkle paths; certificates become local events each node derives from votes it has seen, backed by a new lightweight approval message off the hot path; and a single signed block commitment replaces per-shred signatures.",
+    "Anza says finality latency matches Alpenglow in the normal case (fast finality at 80% of stake), with the extra approval round only in fallback paths, and that safety and liveness assumptions are unchanged. It is a research design in section 5 of the Alpenglow whitepaper v1.2 (July 29, 2026); no SIMD or implementation PR was found. The Solana Foundation's December 3, 2026 roadmap targets it for mainnet by end of 2027, and Anza's December prototype cluster used Ax for votes. If adopted, every validator would move its voting to Ax; it does not touch user accounts."
+   ],
+   "author": "Quentin Kniep, Kobi Sliwinski, Roger Wattenhofer (Anza)",
+   "proposed": "2026-07-30",
+   "updated": "2026-12-03",
+   "algorithms": [
+    "Ax (Alpenglow XMSS, hash-based)"
+   ],
+   "kind": "Hash-based (Ax / XMSS-style)",
+   "layer": "consensus",
+   "mechanism": "Consensus protocol redesign (no SIMD yet)",
+   "migration": "Not applicable yet: a design; if adopted, all validators would switch voting from BLS to Ax.",
+   "links": [
+    {
+     "label": "Anza blog post (2026-07-30)",
+     "type": "blog",
+     "url": "https://www.anza.xyz/blog/quantumglow-will-solana%E2%80%99s-performance-survive-quantum-computing"
+    },
+    {
+     "label": "Alpenglow whitepaper v1.2 (section 5)",
+     "type": "paper",
+     "url": "https://drive.google.com/file/d/1RPJ9OyohFMuFfLmTB5ydPYlrKTIlUxq9/view?usp=sharing"
+    },
+    {
+     "label": "Solana Compass on Quantumglow",
+     "type": "news",
+     "url": "https://solanacompass.com/news/anza-researchers-propose-quantumglow-post-quantum-alpenglow-without-the-speed-trade-off"
+    },
+    {
+     "label": "Solana Compass: Alpenglow live on mainnet",
+     "type": "news",
+     "url": "https://solanacompass.com/news/solana-alpenglow-is-live-on-mainnet-as-anza-retires-towerbft-at-slot-459653000"
+    },
+    {
+     "label": "SF roadmap (mainnet by end of 2027)",
+     "type": "self",
+     "url": "#q-sf-going-post-quantum"
+    },
+    {
+     "label": "Prototype cluster using Ax votes",
+     "type": "self",
+     "url": "#q-anza-pq-prototype-cluster"
+    }
+   ]
+  },
+  {
+   "id": "sf-going-post-quantum",
+   "name": "Solana Foundation — Post-quantum roadmap (March 2027 / end-2027)",
+   "aka": "Solana Is Going Post-Quantum: Lands on Mainnet by March 2027",
+   "scope": "protocol",
+   "status": "research",
+   "statusLabel": "Roadmap: mainnet target 2027-03-31",
+   "desc": [
+    "On December 3, 2026 the Solana Foundation turned its earlier, undated readiness plan into dated targets. Phase 1, securing assets: by March 31, 2027 holders should be able to protect their assets with post-quantum cryptography on mainnet, through a recovery-key native program (Anza's PQ Key Registry) launching on devnet, testnet and mainnet in Q1 2027, where users pre-register backup keys under several NIST post-quantum schemes (reported as Falcon-512, ML-DSA-44 and SLH-DSA-128s) so that if one scheme breaks the network can fall back to another. The Keccak syscall SIMD-0579, which the Foundation says halves the cost of verifying post-quantum signatures in programs, is also targeted for Q1 2027. Phase 2, securing the chain's liveness: Quantumglow, replacing the BLS12-381 votes in Alpenglow consensus with the hash-based Ax scheme, targeted for mainnet by the end of 2027.",
+    "The Foundation says assets are safe today against known attacks and holders need not act yet; its one request is that exchanges and custodians prepare to register backup keys for the accounts they hold. It reports the first prototype cluster running fully on post-quantum signatures on October 11, 2026 at 18,500 TPS (Anza's own post describes a December 1 run), and cites Transaction v1, live since September 15, 2026, as the 4,096-byte size step. The roadmap followed the NSA's early-December 2026 guidance to accelerate post-quantum migration. These are targets, not activated features, and the registry had no published specification as of December 8, 2026."
+   ],
+   "author": "Solana Foundation",
+   "proposed": "2026-12-03",
+   "updated": "2026-12-03",
+   "algorithms": [
+    "Falcon-512 (FN-DSA)",
+    "ML-DSA-44",
+    "SLH-DSA-128s",
+    "Ax (hash-based votes)"
+   ],
+   "kind": "Roadmap (multi-scheme)",
+   "layer": "cross_layer",
+   "mechanism": "Core-developer roadmap: native recovery-key program, SVM syscall, consensus upgrade",
+   "migration": "Not applicable as a roadmap; Phase 1 registration is opt-in, Phase 2 changes validator voting.",
+   "links": [
+    {
+     "label": "Solana Foundation: Solana Is Going Post-Quantum (2026-12-03)",
+     "type": "blog",
+     "url": "https://solana.com/news/solana-is-going-post-quantum"
+    },
+    {
+     "label": "Solana announcement on X",
+     "type": "x",
+     "url": "https://x.com/solana/status/2128392754850054634"
+    },
+    {
+     "label": "Unchained coverage",
+     "type": "news",
+     "url": "https://unchainedcrypto.com/solana-puts-a-date-on-quantum-defense-aiming-for-recovery-keys-on-mainnet-by-march-2027/"
+    },
+    {
+     "label": "Solana Compass coverage",
+     "type": "news",
+     "url": "https://solanacompass.com/news/solana-targets-post-quantum-asset-security-on-mainnet-by-march-31-2027"
+    },
+    {
+     "label": "Phase 1: PQ Key Registry",
+     "type": "self",
+     "url": "#q-anza-pq-key-registry"
+    },
+    {
+     "label": "Phase 1: Keccak syscall",
+     "type": "self",
+     "url": "#q-simd-0579"
+    },
+    {
+     "label": "Phase 2: Quantumglow",
+     "type": "self",
+     "url": "#q-anza-quantumglow"
+    },
+    {
+     "label": "Prototype cluster",
+     "type": "self",
+     "url": "#q-anza-pq-prototype-cluster"
+    },
+    {
+     "label": "Earlier undated plan (April 2026)",
+     "type": "self",
+     "url": "#q-sf-quantum-readiness"
+    }
+   ]
+  },
+  {
+   "id": "firedancer-falcon-verify",
+   "name": "Firedancer — Fast Falcon-512 signature verification",
+   "aka": "Falcon Verify on AVX-512: Speed Records (ePrint 2026/1539); Firedancer PR #9446",
+   "scope": "protocol",
+   "status": "research",
+   "statusLabel": "Paper; client PR closed unmerged",
+   "desc": [
+    "Jump Crypto's Firedancer team, building Solana's second independent validator client, chose Falcon as its leading post-quantum signature candidate in April 2026, as Anza did separately. Its main output is a fast verifier: in July 2026 David Rubin and Emanuele Cesena published \"Falcon Verify on AVX-512: Speed Records\", which verifies a Falcon-512 signature in 3.6 microseconds on an AMD Zen 5 core, 2.6x faster than an already optimized baseline. After those optimizations the Keccak/SHAKE hashing dominates, so the paper also proposes a non-standard Falcon variant using a KangarooTwelve-based hash that reaches 2.2 microseconds. Fast verification matters because a validator must check every transaction signature; at these speeds Falcon would not be the bottleneck that its larger size is.",
+    "The code was first proposed for the Firedancer client itself (PR #9446, opened April 22, 2026), with benchmarks showing it roughly 4-5x faster than the liboqs-based implementation the PR labels as Agave's. That PR was closed unmerged on July 8, 2026, with the author noting it was not needed because Falcon implemented as an on-chain (BPF) program is viable. So Firedancer does not ship Falcon verification today; the work feeds the protocol-level options (SIMD-0579's Keccak syscall, which Rubin authored, and SIMD-0714's vector intrinsics) rather than a client feature."
+   ],
+   "author": "David Rubin, Emanuele Cesena (Jump Crypto / Firedancer)",
+   "proposed": "2026-04-22",
+   "updated": "2026-07-30",
+   "algorithms": [
+    "Falcon-512 (FN-DSA)",
+    "KTP256 (KangarooTwelve-based XOF, non-standard variant)"
+   ],
+   "kind": "Lattice (Falcon-512)",
+   "layer": "transactions",
+   "mechanism": "Validator-client signature verification code (C, AVX-512); not merged",
+   "migration": "Not applicable: verification performance work, no change to accounts.",
+   "links": [
+    {
+     "label": "ePrint 2026/1539: Falcon Verify on AVX-512: Speed Records",
+     "type": "paper",
+     "url": "https://eprint.iacr.org/2026/1539"
+    },
+    {
+     "label": "Firedancer PR #9446: ballet: implement falcon signature verification (closed)",
+     "type": "pull_request",
+     "url": "https://github.com/firedancer-io/firedancer/pull/9446"
+    },
+    {
+     "label": "Jump Crypto: Quantum Migration Paths for Solana",
+     "type": "blog",
+     "url": "https://jumpcrypto.com/resources/quantum-migration-paths-for-solana"
+    },
+    {
+     "label": "Rubin's Keccak-p[1600] syscall SIMD",
+     "type": "self",
+     "url": "#q-simd-0579"
+    },
+    {
+     "label": "Jump migration paper",
+     "type": "self",
+     "url": "#q-jump-quantum-migration-paths"
+    }
+   ]
+  },
+  {
+   "id": "anza-pq-checklist",
+   "name": "Anza — Post-quantum checklist for Solana",
+   "aka": "Securing Solana Against a Powerful Quantum Adversary (Max Resnick, Sam Kim)",
+   "scope": "protocol",
+   "status": "research",
+   "statusLabel": "Research (blog post, no SIMD)",
+   "desc": [
+    "Anza, the team behind the Agave validator client, published its first post-quantum plan on April 27, 2026. It says Anza now puts a 3-5% chance on a machine able to break 256-bit elliptic curves within five years, citing new Google Quantum AI and Oratomic estimates, and maps where Solana depends on elliptic curves: Ed25519 account keys, Turbine/Rotor shred signatures, Alpenglow's BLS votes, and programs that call signature syscalls. Its checklist: accounts need address versioning and a post-quantum scheme such as Falcon, possibly indexing accounts by a hash of the larger public key placed in the off-curve address space; transactions need 4,096-byte sizes (SIMD-0296/0385) and Falcon support in signature verification; the SVM needs Falcon verification (SIMD-0461); networking needs XDP throughput to absorb bigger post-quantum shreds and a post-quantum replacement for the Ed25519 used in stake-weighted QoS; consensus needs post-quantum stake and vote accounts and a replacement for BLS votes.",
+    "For existing wallets it proposes a migration path from Baldimtsi et al. (2025): because Ed25519 keys are derived from a seed through SHA-512, an owner can prove knowledge of the seed with a post-quantum zero-knowledge proof and bind a new post-quantum key while keeping the address. Anza's prototype makes a ~400 kB proof in ~55 ms; the authors say it stays secure after \"Q-day\" only if legacy Ed25519 signing is disabled. They also warn that program-level quantum vaults cannot replace protocol changes, since vault programs cannot pay fees and any Ed25519 fee payer remains drainable. The post does not commit to a scheme or a date."
+   ],
+   "author": "Max Resnick, Sam Kim (Anza)",
+   "proposed": "2026-04-27",
+   "updated": "2026-04-27",
+   "algorithms": [
+    "Falcon-512 (FN-DSA)",
+    "STARK seed-knowledge proof"
+   ],
+   "kind": "Roadmap (Falcon-leaning)",
+   "layer": "cross_layer",
+   "mechanism": "Research roadmap spanning accounts, transactions, SVM, networking and consensus",
+   "migration": "Not applicable as written; it notes seed-proof migration is only safe once legacy Ed25519 signing is disabled.",
+   "links": [
+    {
+     "label": "Anza blog post",
+     "type": "blog",
+     "url": "https://www.anza.xyz/blog/securing-solana-against-a-powerful-quantum-adversary"
+    },
+    {
+     "label": "Baldimtsi, Chalkias, Roy, Sedaghat: Post-Quantum Readiness in EdDSA Chains (ePrint 2025/1368)",
+     "type": "paper",
+     "url": "https://eprint.iacr.org/2025/1368"
+    },
+    {
+     "label": "Seed-proof prototype",
+     "type": "self",
+     "url": "#q-anza-ed25519-pokos"
+    },
+    {
+     "label": "Falcon verification SIMD it cites",
+     "type": "self",
+     "url": "#q-simd-0461"
+    },
+    {
+     "label": "Transaction size SIMD it cites",
+     "type": "self",
+     "url": "#q-simd-0296"
+    },
+    {
+     "label": "Jump's companion post the same day",
+     "type": "self",
+     "url": "#q-jump-quantum-migration-paths"
+    },
+    {
+     "label": "Solana Foundation readiness plan the same day",
+     "type": "self",
+     "url": "#q-sf-quantum-readiness"
+    }
+   ]
+  },
+  {
+   "id": "jump-quantum-migration-paths",
+   "name": "Jump Crypto — Quantum migration paths for Solana",
+   "aka": "Quantum Migration Paths for Solana (David Rubin, Emanuele Cesena, Maher Latif)",
+   "scope": "protocol",
+   "status": "research",
+   "statusLabel": "Research (blog post)",
+   "desc": [
+    "Published on April 27, 2026 by the Firedancer team at Jump Crypto, this post argues quantum computers are not an immediate threat but Solana should prepare now. It names Falcon (FN-DSA) as the leading candidate for transaction signatures: 897-byte keys and 666-byte signatures but verification about 4x faster than Ed25519, against ML-DSA-44's 2,420-byte signatures and SQIsign's very slow verification. Its migration sketch for existing wallets is to adopt a post-quantum scheme for new wallets, disable Ed25519 signature verification, then let owners move to a new key with a post-quantum signature plus a zero-knowledge proof that they know the seed behind their old key. It notes that program-derived addresses have no private key and are already quantum-safe, that Turbine, gossip and QUIC would follow the same transition, and that elliptic-curve runtime functions would eventually be disabled. Consensus would need post-quantum aggregate signatures, a still-open research area.",
+    "Its near-term recommendation was modest: add a Falcon verification syscall for programs so developers can build post-quantum vaults, but keep Falcon out of the protocol-level signature scheme and Alpenglow for now. Source note: the text calls that proposal \"SIMD-0416\" but links to PR #461 (SIMD-0416 is not a Falcon SIMD), so this tracker treats it as SIMD-0461, which was later closed. The post says Firedancer's Falcon verifier is 2-3x faster than the reference implementation."
+   ],
+   "author": "David Rubin, Emanuele Cesena, Maher Latif (Jump Crypto)",
+   "proposed": "2026-04-27",
+   "updated": "2026-04-27",
+   "algorithms": [
+    "Falcon-512 (FN-DSA)",
+    "ML-DSA-44 and SQIsign (compared)"
+   ],
+   "kind": "Migration plan (Falcon-leaning)",
+   "layer": "cross_layer",
+   "mechanism": "Research post; recommends a Falcon verification syscall first",
+   "migration": "Not applicable as research; its sketch disables Ed25519 verification and migrates wallets via seed proofs.",
+   "links": [
+    {
+     "label": "Jump Crypto post",
+     "type": "blog",
+     "url": "https://jumpcrypto.com/resources/quantum-migration-paths-for-solana"
+    },
+    {
+     "label": "Falcon syscall SIMD it recommends",
+     "type": "self",
+     "url": "#q-simd-0461"
+    },
+    {
+     "label": "Firedancer Falcon verifier",
+     "type": "self",
+     "url": "#q-firedancer-falcon-verify"
+    },
+    {
+     "label": "Anza checklist (same day)",
+     "type": "self",
+     "url": "#q-anza-pq-checklist"
+    }
+   ]
+  },
+  {
+   "id": "sf-quantum-readiness",
+   "name": "Solana Foundation — Phased quantum-readiness plan",
+   "aka": "Quantum readiness update (April 2026): research, then PQ for new wallets, then migrate existing wallets",
+   "scope": "protocol",
+   "status": "research",
+   "statusLabel": "Roadmap (no dates)",
+   "desc": [
+    "Published on April 27, 2026, the same day as Anza's checklist and Jump's migration paper, this Solana Foundation update set out a three-phase plan tied to the progress of quantum hardware rather than to dates: keep researching and performance-testing Falcon and alternative schemes; if quantum computing becomes a credible threat, introduce post-quantum cryptography for newly created wallets; then migrate existing wallets to the chosen standard. It reported that Anza and Firedancer had studied the problem independently and both settled on Falcon, each with initial implementations on GitHub, and that no immediate protocol change was planned. Unchained's coverage also points to existing opt-in protection (Blueshift's Winternitz vault) and the December 2025 Project Eleven testnet.",
+    "\"Quantum is still years away,\" the Foundation said. Seven months later it replaced this undated plan with a roadmap targeting post-quantum asset protection on mainnet by March 31, 2027."
+   ],
+   "author": "Solana Foundation",
+   "proposed": "2026-04-27",
+   "updated": "2026-04-27",
+   "algorithms": [
+    "Falcon-512 (FN-DSA)"
+   ],
+   "kind": "Roadmap (Falcon-leaning)",
+   "layer": "cross_layer",
+   "mechanism": "Foundation roadmap; no protocol change",
+   "migration": "Not applicable as written; phase 3 envisages migrating existing wallets once the threat is credible.",
+   "links": [
+    {
+     "label": "Solana Foundation: Quantum readiness (2026-04-27)",
+     "type": "blog",
+     "url": "https://solana.com/news/quantum-readiness"
+    },
+    {
+     "label": "Unchained coverage",
+     "type": "news",
+     "url": "https://unchainedcrypto.com/solana-foundation-outlines-phased-quantum-readiness-plan-with-two-developer-teams-converging-on-falcon-signatures/"
+    },
+    {
+     "label": "Superseded by the dated roadmap",
+     "type": "self",
+     "url": "#q-sf-going-post-quantum"
+    },
+    {
+     "label": "Anza checklist",
+     "type": "self",
+     "url": "#q-anza-pq-checklist"
+    },
+    {
+     "label": "Jump migration paper",
+     "type": "self",
+     "url": "#q-jump-quantum-migration-paths"
+    },
+    {
+     "label": "Project Eleven testnet",
+     "type": "self",
+     "url": "#q-sf-project-eleven-testnet"
+    }
+   ]
+  },
+  {
+   "id": "simd-0461",
+   "name": "SIMD-0461 — Falcon signature verification syscall",
+   "aka": "Enabling Falcon-512 (FN-DSA) signature verification, first as a precompile, then as a syscall",
+   "scope": "protocol",
+   "status": "withdrawn",
+   "statusLabel": "Closed (SIMD PR, unmerged)",
+   "desc": [
+    "SIMD-0461 proposed giving Solana programs a native way to check Falcon-512 (FN-DSA) signatures, the most compact of the NIST post-quantum signature schemes (about 666-byte signatures and 897-byte public keys). Verification only: keys and signatures would be created off-chain, and Ed25519 would stay as the transaction signature. The author described it as exploratory, to gauge interest before Solana committed to a post-quantum strategy. It was opened on February 1, 2026 as a precompile; after Anza's Trent Nelson objected to adding more precompiles, it was reworked into a syscall within the same PR. Anza's April 2026 post-quantum checklist and Jump Crypto's April 2026 migration paper both cite this PR (the checklist still calls it a precompile; Jump's text calls it \"SIMD-0416\" but links PR #461). An Anza SDK implementation based on liboqs (solana-sdk PR #537) was opened but never merged.",
+    "The author closed the PR on June 17, 2026 and paused the effort, saying Blueshift's Falcon verifier written as an ordinary on-chain program already cost under 170k compute units and could get cheaper with a Keccak syscall. Core developers' stated direction is a general Keccak-p[1600] syscall (SIMD-0579) and \"sigverify as a library\" rather than a dedicated per-algorithm syscall. For SOL holders, nothing changed: Falcon verification on Solana is available only through programs, and closing this SIMD did not affect account security either way."
+   ],
+   "author": "zz-sol (Anza)",
+   "proposed": "2026-02-01",
+   "updated": "2026-09-01",
+   "algorithms": [
+    "Falcon-512 (FN-DSA)"
+   ],
+   "kind": "Lattice (Falcon-512)",
+   "layer": "programs",
+   "mechanism": "Feature-gated syscall (originally a precompile) for on-chain Falcon-512 verification",
+   "migration": "Opt-in: programs could verify Falcon signatures; Ed25519 accounts and transactions were untouched.",
+   "links": [
+    {
+     "label": "SIMD PR #461",
+     "type": "pull_request",
+     "url": "https://github.com/solana-foundation/solana-improvement-documents/pull/461"
+    },
+    {
+     "label": "Anza SDK implementation from liboqs (solana-sdk PR #537, open, inactive)",
+     "type": "reference_implementation",
+     "url": "https://github.com/anza-xyz/solana-sdk/pull/537"
+    },
+    {
+     "label": "Anza: Securing Solana Against a Powerful Quantum Adversary (cites SIMD-0461)",
+     "type": "blog",
+     "url": "https://www.anza.xyz/blog/securing-solana-against-a-powerful-quantum-adversary"
+    },
+    {
+     "label": "Jump Crypto: Quantum Migration Paths for Solana",
+     "type": "blog",
+     "url": "https://jumpcrypto.com/resources/quantum-migration-paths-for-solana"
+    },
+    {
+     "label": "Successor approach: Keccak-p[1600] syscall",
+     "type": "self",
+     "url": "#q-simd-0579"
+    },
+    {
+     "label": "Firedancer native Falcon verifier",
+     "type": "self",
+     "url": "#q-firedancer-falcon-verify"
+    }
+   ]
+  },
+  {
+   "id": "eco-blueshift-winterwallet",
+   "name": "Winterwallet",
+   "aka": "Blueshift's end-to-end Winternitz wallet (successor to the Winternitz Vault)",
+   "scope": "ecosystem",
+   "status": "live",
+   "statusLabel": "Live on mainnet (unaudited)",
+   "desc": [
+    "Winterwallet is Blueshift's production follow-up to the 2025 Winternitz Vault: an open-source Rust and TypeScript SDK, a CLI and an on-chain program that let a user, treasury or signing authority hold funds behind Winternitz one-time signatures instead of an Ed25519 key. Each deposit goes into a vault whose address is a PDA derived from a fresh Winternitz public key; spending signs and closes that vault and moves any change into a new one, so each key signs once. Keys are derived from a BIP-39 mnemonic through Blueshift's own hardened HMAC-SHA512 scheme, which is not compatible with ordinary Solana wallets. Blueshift says the design gives 176 bits of post-quantum security within the old 1,232-byte transaction limit, rising to 256 bits once larger transactions are available, and Colosseum reported that Blueshift plans a Falcon-512 upgrade. The program is deployed at winter5vMwvf51xrSVPTxbAAD6qiSTmPeRTSizMCQCa on mainnet and devnet.",
+    "Adoption is tiny. On 8 December 2026 the program address appeared in 63 mainnet transactions (54 successful) since 27 April 2026, including the deployment itself. The README says it is \"not formally audited (yet)\". The program is upgradeable, and its upgrade authority (21VbD6…) is an ordinary system-owned wallet account, so a quantum attacker who recovered that Ed25519 key could replace the code that guards every vault. Blueshift pitches it mainly for upgrade, mint and multisig authorities, which it calls Solana's most serious near-term quantum exposure. It protects only what is moved into it and does not change Solana's Ed25519 transaction signing or fee payers."
+   ],
+   "author": "Dean Little (Blueshift)",
+   "proposed": "2026-04-27",
+   "updated": "2026-12-07",
+   "algorithms": [
+    "Winternitz one-time signatures (hash-based)"
+   ],
+   "kind": "One-time signatures (Winternitz)",
+   "layer": "accounts",
+   "mechanism": "On-chain program plus Rust/TypeScript SDK and CLI; funds sit in PDAs keyed to one-time Winternitz keys",
+   "migration": "Opt-in: users or authorities move funds into Winterwallet vaults; nothing else changes.",
+   "links": [
+    {
+     "label": "GitHub repository (blueshift-gg/winterwallet)",
+     "type": "github",
+     "url": "https://github.com/blueshift-gg/winterwallet"
+    },
+    {
+     "label": "Blueshift research: Quantum-Proofing Solana (2026-04-27)",
+     "type": "blog",
+     "url": "https://blueshift.gg/research/quantum-proofing-solana"
+    },
+    {
+     "label": "Program on Solana Explorer (mainnet)",
+     "type": "other",
+     "url": "https://explorer.solana.com/address/winter5vMwvf51xrSVPTxbAAD6qiSTmPeRTSizMCQCa"
+    },
+    {
+     "label": "Colosseum Codex: Falcon-512 upgrade planned (2026-04-30)",
+     "type": "news",
+     "url": "https://blog.colosseum.com/quantum-readiness-multisig-tools-agent-payment-protocol/"
+    },
+    {
+     "label": "Predecessor: Solana Winternitz Vault",
+     "type": "self",
+     "url": "#q-eco-blueshift-winternitz-vault"
+    },
+    {
+     "label": "Blueshift's newer Winternitz and XMSS libraries",
+     "type": "self",
+     "url": "#q-eco-blueshift-solana-winternitz-xmss"
+    }
+   ]
+  },
+  {
+   "id": "eco-noised",
+   "name": "Noised — LMS-signed token launches and LM-OTS vaults",
+   "aka": "Quantum-branded launchpad and token vault from Noised Labs",
+   "scope": "ecosystem",
+   "status": "live",
+   "statusLabel": "Deployed on mainnet (unaudited, single-key upgradeable)",
+   "desc": [
+    "Noised markets itself as \"the quantum security layer for Solana\". It is a set of five Solana programs, an SDK and a web app (noised.fun) for launching tokens. Its post-quantum features are real but narrow. Each token creator holds a hash-based LMS identity (RFC 8554, 1,024 one-time leaves), and the launchpad program checks that identity's signature over the launch's settings, metadata and rules, so even someone who broke the creator's Ed25519 wallet key could not launch, rename or reconfigure a token in their name. A separate vault program holds SPL or Token-2022 tokens behind a rotating LM-OTS one-time key. Noised says these keys come from a separate 24-word phrase or passkey, never from the wallet, because anything derived from an Ed25519 signature could be recomputed by an attacker who recovered the wallet key.",
+    "The project's own README lists the limits. No independent audit has been done. All five programs can be upgraded by one deployer key (EXgNtE…), an Ed25519 key, so until they are made immutable that key, not the post-quantum signatures, is the real root of trust. Its privacy \"Shield\" uses encryption that is not post-quantum. Use is minimal: on 8 December 2026 the launchpad program appeared in 14 mainnet transactions and the vault in 5, all between 13 October and 11 November 2026. Treat it as an experiment with a marketing-heavy pitch, not proven protection."
+   ],
+   "author": "Noised Labs",
+   "proposed": "2026-10-13",
+   "updated": "2026-11-11",
+   "algorithms": [
+    "LMS (RFC 8554, LMS_SHA256_M32_H10)",
+    "LM-OTS (LMOTS_SHA256_N32_W4)"
+   ],
+   "kind": "Hash-based (LMS / LM-OTS)",
+   "layer": "programs",
+   "mechanism": "On-chain launchpad and vault programs that verify hash-based signatures",
+   "migration": "Opt-in: applies only to tokens launched through Noised and tokens placed in its vaults.",
+   "links": [
+    {
+     "label": "GitHub repository (NoisedLabs/noised)",
+     "type": "github",
+     "url": "https://github.com/NoisedLabs/noised"
+    },
+    {
+     "label": "Mainnet deployment record (MAINNET.md)",
+     "type": "github",
+     "url": "https://github.com/NoisedLabs/noised/blob/main/docs/MAINNET.md"
+    },
+    {
+     "label": "Launchpad program on Solana Explorer",
+     "type": "other",
+     "url": "https://explorer.solana.com/address/CfbRmsFpevhiXkbYK48orBDugdKznnezDiVekjAAbNgc"
+    },
+    {
+     "label": "Project site",
+     "type": "other",
+     "url": "https://noised.fun"
+    }
+   ]
+  },
+  {
+   "id": "eco-squads-falcon-multisig",
+   "name": "Squads — Falcon-512 multisig voting members",
+   "aka": "Post-quantum voting seats for Squads multisigs via a PDA verifier",
+   "scope": "ecosystem",
+   "status": "prototype",
+   "statusLabel": "Mainnet test (not released to users)",
+   "desc": [
+    "Squads runs Solana's largest multisig and smart-account program, which holds treasuries, upgrade authorities and mint authorities for much of the ecosystem. On 13 October 2026 Squads co-founder Sean (@gansersol) posted that Falcon-512 signing for voting members of a Squads multisig was \"tested and working on Solana mainnet\". The design leaves the Squads program unchanged: a separate verifier (Blueshift's Vector) checks a Falcon-512 signature and then lets a PDA, which has no private key, cast that member's vote. In his example, a 2-of-3 multisig with two Falcon-512 members and one Ed25519 member stays safe even if the Ed25519 key is broken, because one vote is below the threshold. He said support would come in \"the next release of our extension, SquadsX\", with ML-DSA-44, Winternitz and XMSS listed as coming soon. In its 7 December 2026 Altitude post, Squads said it plans a broader production rollout, adding ML-DSA, in early Q1 2027.",
+    "Limits: the post included no transaction, multisig address or code, so the mainnet test cannot be independently checked, and nothing has shipped to Squads users. Post-quantum voting does not make the whole transaction post-quantum: every Solana transaction still needs an Ed25519 fee-payer signature, and multisigs where any threshold of members still uses Ed25519 keys remain exposed. The Vector verifier is unaudited. crypto.news reports that hardware-wallet maker Unruggable announced support for reviewing and signing Falcon-512 Squads transactions on an upcoming device; no such device has shipped."
+   ],
+   "author": "Squads (Sean Ganser) with Blueshift",
+   "proposed": "2026-10-13",
+   "updated": "2026-12-07",
+   "algorithms": [
+    "Falcon-512 (FN-DSA)",
+    "ML-DSA-44 (planned)"
+   ],
+   "kind": "Lattice (Falcon-512)",
+   "layer": "accounts",
+   "mechanism": "External verifier program authorises a PDA that sits as a voting member of a Squads multisig",
+   "migration": "Opt-in: multisig owners choose to add post-quantum members; existing Ed25519 members are unchanged.",
+   "links": [
+    {
+     "label": "Sean (@gansersol) on X, 2026-10-13",
+     "type": "x",
+     "url": "https://x.com/gansersol/status/2110056332023714037"
+    },
+    {
+     "label": "Solana Compass write-up",
+     "type": "news",
+     "url": "https://solanacompass.com/news/squads-builder-says-falcon-512-post-quantum-multisig-voting-has-been-tested-on-solana-mainnet"
+    },
+    {
+     "label": "Coinfomania: SquadsX release plan",
+     "type": "news",
+     "url": "https://coinfomania.com/squads-cofounder-confirms-falcon-512-multisig-signing/"
+    },
+    {
+     "label": "crypto.news: Unruggable hardware-wallet support (2026-11-30)",
+     "type": "news",
+     "url": "https://crypto.news/solana-post-quantum-bunker-mode-staked-sol/"
+    },
+    {
+     "label": "Verifier used: Blueshift Vector",
+     "type": "self",
+     "url": "#q-eco-blueshift-vector"
+    },
+    {
+     "label": "Altitude Asset Defense Framework (Q1 2027 rollout)",
+     "type": "self",
+     "url": "#q-eco-altitude-asset-defense-framework"
+    }
+   ]
+  },
+  {
+   "id": "eco-blueshift-solana-winternitz-xmss",
+   "name": "solana-winternitz and solana-xmss — hash-based verification for Solana programs",
+   "aka": "Blueshift's DKKW25 target-sum Winternitz and generalised XMSS crates",
+   "scope": "ecosystem",
+   "status": "prototype",
+   "statusLabel": "Open-source libraries (unaudited)",
+   "desc": [
+    "Blueshift publishes two companion Rust crates for hash-based signatures inside Solana programs. solana-winternitz verifies a one-time \"target-sum\" Winternitz signature (849 bytes) over Keccak-256 using Solana's built-in keccak syscall, for about 34,800 compute units. solana-xmss arranges 256 of those one-time keys under a single 41-byte public key (a height-8 XMSS tree, 1,037-byte signatures, about 36,500 CU), so a signer can sign again, for example after a transaction fails to land, without reusing a key. Hash-based schemes rely only on the hash function, making them the most conservative post-quantum option, and they are far cheaper to verify on Solana than Falcon or ML-DSA. Both crates ship host-side signers that record each used key on disk.",
+    "These are building blocks rather than products. They power Vector's Winternitz and XMSS accounts. The trade-off is statefulness: a signer that reuses a leaf, restores an old key file, or broadcasts two different messages with one key lets an attacker forge, and the verifier is stateless, so the calling program must refuse leaves it has already seen. Blueshift's XMSS is not compatible with RFC 8391, and both READMEs say the code is unaudited."
+   ],
+   "author": "Blueshift",
+   "proposed": "2026-09-11",
+   "updated": "2026-12-06",
+   "algorithms": [
+    "Target-sum Winternitz one-time signatures (DKKW25, Keccak-256)",
+    "XMSS (DKKW25 generalised, 256 leaves)"
+   ],
+   "kind": "Hash-based (Winternitz / XMSS)",
+   "layer": "programs",
+   "mechanism": "Rust crates compiled into on-chain programs, with host-side stateful signers",
+   "migration": "Opt-in libraries: only programs that integrate them verify these signatures.",
+   "links": [
+    {
+     "label": "GitHub repository (blueshift-gg/solana-winternitz)",
+     "type": "github",
+     "url": "https://github.com/blueshift-gg/solana-winternitz"
+    },
+    {
+     "label": "GitHub repository (blueshift-gg/solana-xmss)",
+     "type": "github",
+     "url": "https://github.com/blueshift-gg/solana-xmss"
+    },
+    {
+     "label": "Used by Blueshift Vector",
+     "type": "self",
+     "url": "#q-eco-blueshift-vector"
+    },
+    {
+     "label": "Earlier Winternitz product: Winterwallet",
+     "type": "self",
+     "url": "#q-eco-blueshift-winterwallet"
+    }
+   ]
+  },
+  {
+   "id": "eco-blueshift-vector",
+   "name": "Vector — post-quantum account control program",
+   "aka": "Blueshift's multi-scheme offchain-signing primitive (Ed25519, secp256k1, Falcon-512, ML-DSA-44, Winternitz, XMSS)",
+   "scope": "ecosystem",
+   "status": "prototype",
+   "statusLabel": "Open-source program (current build undeployed, unaudited)",
+   "desc": [
+    "Vector is a Solana program from Blueshift that lets an account be controlled by a key Solana cannot check natively. The owner hashes a transaction's instructions off-chain, signs that digest with their key, and Vector re-computes the same digest on-chain from the instructions sysvar, verifies the signature, and only then lets a \"Passthrough\" instruction act for the account's PDA. A rolling nonce prevents replays and an expiry slot prevents late execution. One program serves Ed25519, secp256k1, Ethereum (EIP-191) and four post-quantum schemes: Falcon-512 (about 170,000 compute units per signature), ML-DSA-44 (FIPS 204; about 262,000 CU per use after a roughly 1.1M CU registration), and hash-based Winternitz and XMSS keys that rotate after every signature. The post-quantum schemes need the larger \"v1\" transactions (up to 4,096 bytes) that went live with SIMD-0385. Because a PDA has no private key, an account controlled through Vector can be quantum-safe while keeping a fixed address.",
+    "Squads used Vector's Falcon-512 path in its October 2026 mainnet test, where a Vector-controlled PDA voted as a member of a Squads multisig. The repository is active (last pushed 5 December 2026), but its README says the current build \"is undeployed\": on 8 December 2026 there was no program at its listed address (vectorcLBX…) on mainnet, devnet or testnet. No audit is listed. Limits apply: the fee payer still signs with Ed25519, Winternitz and XMSS keys burn on broadcast even if a transaction fails (the README warns that reusing one makes forgery feasible on a GPU farm), and only funds and authorities placed under Vector control are protected."
+   ],
+   "author": "Blueshift (Dean Little, L0STE)",
+   "proposed": "2026-04-11",
+   "updated": "2026-12-05",
+   "algorithms": [
+    "Falcon-512",
+    "ML-DSA-44 (FIPS 204)",
+    "Winternitz one-time signatures (Keccak-256)",
+    "XMSS (DKKW25 variant, not RFC 8391)"
+   ],
+   "kind": "Lattice and hash-based (multi-scheme)",
+   "layer": "accounts",
+   "mechanism": "On-chain program that verifies off-chain signatures over a transaction digest and signs for a PDA via CPI",
+   "migration": "Opt-in: only accounts and authorities placed under a Vector PDA gain post-quantum control.",
+   "links": [
+    {
+     "label": "GitHub repository (blueshift-gg/vector)",
+     "type": "github",
+     "url": "https://github.com/blueshift-gg/vector"
+    },
+    {
+     "label": "Solana Compass: Squads used Vector for its Falcon-512 test",
+     "type": "news",
+     "url": "https://solanacompass.com/news/squads-builder-says-falcon-512-post-quantum-multisig-voting-has-been-tested-on-solana-mainnet"
+    },
+    {
+     "label": "Falcon verifier it uses",
+     "type": "self",
+     "url": "#q-eco-blueshift-solana-falcon512"
+    },
+    {
+     "label": "ML-DSA verifier it uses",
+     "type": "self",
+     "url": "#q-eco-blueshift-solana-ml-dsa"
+    },
+    {
+     "label": "Winternitz and XMSS verifiers it uses",
+     "type": "self",
+     "url": "#q-eco-blueshift-solana-winternitz-xmss"
+    },
+    {
+     "label": "Squads Falcon-512 multisig test",
+     "type": "self",
+     "url": "#q-eco-squads-falcon-multisig"
+    }
+   ]
+  },
+  {
+   "id": "eco-qvault-solana",
+   "name": "qvault-solana — SLH-DSA vault",
+   "aka": "Research-prototype vault verifying FIPS 205 (SPHINCS+) signatures on-chain",
+   "scope": "ecosystem",
+   "status": "prototype",
+   "statusLabel": "Mainnet research prototype (unaudited)",
+   "desc": [
+    "qvault-solana is an open-source vault by an independent developer (GitHub: vsmelov) in which every action is authorised by an SLH-DSA-SHA2-128s signature, the stateless hash-based scheme NIST standardised as FIPS 205 (formerly SPHINCS+). Unlike Winternitz or XMSS vaults, SLH-DSA keys can sign many times without tracking state, so an accidental re-sign does not enable forgery; the cost is a 7,856-byte signature, which the vault uploads into a buffer account over eight transactions before verifying it. The verifier is tested against NIST's test vectors, and the vault supports signed CPIs (so it can act for its PDA) and key rotation. The program (7cU6G8HM…) was deployed to mainnet on 4–5 December 2026 with an OtterSec-verified build, and the author documented a demo with a 0.01 SOL deposit.",
+    "This is a days-old research prototype. Its README says \"not audited, do not use with real funds\"; the program is still upgradeable by an Ed25519 key (2Pc3bv…), which is also the demo's fee payer; and the demo log records a bug (withdrawing to the fee payer fails) awaiting a fix. It is included because it is, as far as this tracker found, the first FIPS 205 verifier running on Solana mainnet, not because it is ready to protect anyone's SOL."
+   ],
+   "author": "vsmelov (independent developer)",
+   "proposed": "2026-12-04",
+   "updated": "2026-12-05",
+   "algorithms": [
+    "SLH-DSA-SHA2-128s (FIPS 205)"
+   ],
+   "kind": "Hash-based (SLH-DSA / SPHINCS+)",
+   "layer": "accounts",
+   "mechanism": "Anchor program; signature uploaded to a buffer account, then verified on-chain before signed CPIs run",
+   "migration": "Opt-in: only funds deposited into a qvault PDA are covered.",
+   "links": [
+    {
+     "label": "GitHub repository (vsmelov/qvault-solana)",
+     "type": "github",
+     "url": "https://github.com/vsmelov/qvault-solana"
+    },
+    {
+     "label": "Mainnet demo record",
+     "type": "github",
+     "url": "https://github.com/vsmelov/qvault-solana/blob/main/docs/DEMO-mainnet.md"
+    },
+    {
+     "label": "OtterSec verified-build status",
+     "type": "other",
+     "url": "https://verify.osec.io/status/7cU6G8HMSj5RitJ3tR8E4QkusZAZc36eARReQbg21huL"
+    },
+    {
+     "label": "NIST FIPS 205",
+     "type": "reference_implementation",
+     "url": "https://csrc.nist.gov/pubs/fips/205/final"
+    }
+   ]
+  },
+  {
+   "id": "eco-blueshift-solana-falcon512",
+   "name": "solana-falcon512 — Falcon-512 verification for Solana programs",
+   "aka": "Blueshift's SVM-optimised Falcon-512 verifier crate",
+   "scope": "ecosystem",
+   "status": "prototype",
+   "statusLabel": "Open-source library (unaudited)",
+   "desc": [
+    "solana-falcon512 is a Rust library from Blueshift that lets any Solana program check a Falcon-512 signature on-chain, without waiting for a protocol-level precompile. Falcon-512 is the lattice-based scheme that Anza and Firedancer picked as Solana's likely post-quantum signature; it is being standardised by NIST as FN-DSA. The crate only verifies (keys and signatures are made with reference signers such as PQClean), runs without heap allocation, and can read keys and signatures straight from account or instruction data. Its README puts one verification at about 175,000 compute units with the standard SHAKE256 hash, or about 133,000 with an optional TurboSHAKE256 mode that is a non-standard Falcon variant needing a matching signer. A \"prepared\" 1,024-byte public-key form, computed once and stored, keeps repeat checks cheaper. Blueshift says it cross-checked the code against NIST test vectors and one million PQClean signatures.",
+    "This is a building block, not a wallet: on its own it protects nothing. It underpins Blueshift's Vector program, which Squads used for its Falcon-512 multisig test on mainnet. The README says plainly that the crate is not audited. At roughly 175k compute units per signature, a program can afford only a handful of Falcon checks per transaction, which is one reason core developers want native Falcon support in the runtime. Every transaction that uses it still needs an Ed25519 fee-payer signature."
+   ],
+   "author": "Blueshift (Dean Little, L0STE)",
+   "proposed": "2026-04-29",
+   "updated": "2026-11-14",
+   "algorithms": [
+    "Falcon-512 (FN-DSA, round 3)"
+   ],
+   "kind": "Lattice (Falcon-512)",
+   "layer": "programs",
+   "mechanism": "Rust crate compiled into on-chain programs (verify only)",
+   "migration": "Opt-in library: only programs that integrate it verify Falcon signatures.",
+   "links": [
+    {
+     "label": "GitHub repository (blueshift-gg/solana-falcon512)",
+     "type": "github",
+     "url": "https://github.com/blueshift-gg/solana-falcon512"
+    },
+    {
+     "label": "Falcon specification",
+     "type": "reference_implementation",
+     "url": "https://falcon-sign.info/"
+    },
+    {
+     "label": "Used by Blueshift Vector",
+     "type": "self",
+     "url": "#q-eco-blueshift-vector"
+    },
+    {
+     "label": "Used in the Squads Falcon-512 multisig test",
+     "type": "self",
+     "url": "#q-eco-squads-falcon-multisig"
+    }
+   ]
+  },
+  {
+   "id": "eco-blueshift-solana-ml-dsa",
+   "name": "solana-ml-dsa — ML-DSA-44 verification for Solana programs",
+   "aka": "Blueshift's FIPS 204 verifier crate",
+   "scope": "ecosystem",
+   "status": "prototype",
+   "statusLabel": "Open-source library (unaudited)",
+   "desc": [
+    "solana-ml-dsa is a Blueshift library that verifies ML-DSA-44 signatures inside Solana programs. ML-DSA (formerly CRYSTALS-Dilithium) is the main post-quantum signature standard NIST finalised in 2024 as FIPS 204, and it is what most institutions, hardware security modules and MPC custodians are adopting. That makes it a likely second scheme for Solana wallets and multisigs next to Falcon: Squads says it is adding ML-DSA, and Vector already supports it. Keys are large (1,312-byte public keys, 2,420-byte signatures), so the library lets a program \"prepare\" a key once into a 20,544-byte account and verify against it afterwards. It needs the larger v1 transactions to carry a signature. An optional TurboSHAKE mode is faster but, as the README says, is not FIPS 204 and needs a matching signer.",
+    "This is a verification building block with an example program, not a user-facing product, and on its own it protects nothing. The README says it is not independently audited. Every transaction that uses it still needs an Ed25519 fee-payer signature."
+   ],
+   "author": "Blueshift",
+   "proposed": "2026-09-13",
+   "updated": "2026-11-14",
+   "algorithms": [
+    "ML-DSA-44 (FIPS 204)"
+   ],
+   "kind": "Lattice (ML-DSA-44)",
+   "layer": "programs",
+   "mechanism": "Rust crate compiled into on-chain programs (verify only), with a TypeScript signing package",
+   "migration": "Opt-in library: only programs that integrate it verify ML-DSA signatures.",
+   "links": [
+    {
+     "label": "GitHub repository (blueshift-gg/solana-ml-dsa)",
+     "type": "github",
+     "url": "https://github.com/blueshift-gg/solana-ml-dsa"
+    },
+    {
+     "label": "NIST FIPS 204",
+     "type": "reference_implementation",
+     "url": "https://csrc.nist.gov/pubs/fips/204/final"
+    },
+    {
+     "label": "Used by Blueshift Vector",
+     "type": "self",
+     "url": "#q-eco-blueshift-vector"
+    },
+    {
+     "label": "Squads/Altitude plan to add ML-DSA",
+     "type": "self",
+     "url": "#q-eco-altitude-asset-defense-framework"
+    }
+   ]
+  },
+  {
+   "id": "eco-riva-labs-pq-wallet",
+   "name": "Riva Labs — hash-based smart wallet on Solana",
+   "aka": "NiceTry wallet's Solana path: FORS+C ephemeral keys with SPHINCS+ recovery",
+   "scope": "ecosystem",
+   "status": "prototype",
+   "statusLabel": "Mainnet demo (not publicly released)",
+   "desc": [
+    "Riva Labs, a post-quantum wallet startup, published \"Building a quantum-safe wallet for Solana that works today\" on 30 July 2026. Its design gives the user a stable address that is a PDA, controlled by an on-chain verifier program rather than an Ed25519 key. Each operation is signed with FORS+C, a hash-based few-time scheme taken from the FORS component of SPHINCS+/SLH-DSA; the key rotates after every use, and a SPHINCS+ backup key committed at account creation can recover the account. Signatures are 2,448 bytes, so they are written to a staging account first, and a relayer pays fees. Riva reported about 40,000 compute units per verification and linked mainnet transactions for a send, a Jupiter swap, Squads approve and execute, and a Kamino USDC deposit. Program E12pc4Uz… shows 596 mainnet transactions, all between 27 and 31 July 2026. Project Eleven acquired Riva Labs on 29 September 2026.",
+    "Caveats: the Solana code is not public (the solana.mainnet repository linked from Riva's GitHub returns 404), no audit is mentioned, and the product is offered only to pilot partners. Riva wrote that it renounced the program's upgrade authority, but on 8 December 2026 the program's ProgramData account still listed an upgrade authority (pp4ZoK…), so the code can still be replaced. Riva says the design protects ownership of assets in one account; it does not protect consensus, the Ed25519 transaction envelope, or the admin keys of DeFi protocols the wallet touches."
+   ],
+   "author": "Riva Labs (Matteo Vena, Giovanni Luca Felli); acquired by Project Eleven",
+   "proposed": "2026-07-30",
+   "updated": "2026-09-29",
+   "algorithms": [
+    "FORS+C (hash-based few-time, from SLH-DSA)",
+    "SPHINCS+ (backup/recovery key)"
+   ],
+   "kind": "Hash-based (FORS / SPHINCS+)",
+   "layer": "accounts",
+   "mechanism": "On-chain verifier program controlling a PDA wallet, with staging accounts and a fee relayer",
+   "migration": "Opt-in: users would move assets into a new PDA wallet; ordinary Ed25519 accounts are unchanged.",
+   "links": [
+    {
+     "label": "Riva Labs blog (2026-07-30)",
+     "type": "blog",
+     "url": "https://www.riva.xyz/blog/building-a-quantum-safe-wallet-for-solana-that-works-today-defi-included"
+    },
+    {
+     "label": "Example mainnet transaction (2026-07-28)",
+     "type": "other",
+     "url": "https://explorer.solana.com/tx/2cM3WRsQZnxWq8gCHYrdYVmjrzdEzQBnC39eaHfsd2yFEqZNatb5mbzYRas8kM2hGyUT5LmLu3W5M2kNS3jCgQN1"
+    },
+    {
+     "label": "Verifier program on Solana Explorer",
+     "type": "other",
+     "url": "https://explorer.solana.com/address/E12pc4UzrTtAW9eME8AGezMrgrxGWjBJRuwzy4ddhZxi"
+    },
+    {
+     "label": "Ephemeral Keys protocol spec (GitHub)",
+     "type": "github",
+     "url": "https://github.com/RivaLabs-Core/Ephemeral-Keys-Protocol"
+    },
+    {
+     "label": "Project Eleven acquires Riva Labs (Chainwire, 2026-09-29)",
+     "type": "news",
+     "url": "https://chainwire.org/2026/09/29/project-eleven-acquires-riva-labs-to-expand-post-quantum-research-and-engineering/"
+    }
+   ]
+  },
+  {
+   "id": "eco-btq-bonsol-ml-dsa",
+   "name": "BTQ Technologies × Bonsol — ML-DSA verification via zk proofs",
+   "aka": "Off-chain ML-DSA verification proven to Solana through Bonsol's RISC Zero network",
+   "scope": "ecosystem",
+   "status": "prototype",
+   "statusLabel": "Demonstration (press release only)",
+   "desc": [
+    "On 23 October 2025 BTQ Technologies, a Nasdaq-listed quantum-security company, announced what it called the first NIST-standardised post-quantum signature verification on Solana, built with Bonsol Labs. Instead of checking an ML-DSA (FIPS 204) signature inside a Solana program, which was too expensive at the time, the signature is checked off-chain inside Bonsol's RISC Zero zkVM, and a succinct proof that the check passed is verified on Solana. BTQ framed it as a way to move ownership to post-quantum keys and as a commercial opportunity for its QCIM accelerator hardware.",
+    "Treat it with caution. The announcement is a press release with no public code, program address or transaction for the demo. More importantly, Bonsol's own documentation says it wraps RISC Zero's STARK proofs into Groth16 SNARKs for on-chain verification, and Groth16 relies on pairing-friendly elliptic curves that Shor's algorithm breaks. So the link Solana actually checks is not post-quantum: a quantum attacker could, in principle, forge the proof rather than the ML-DSA signature. Since 2026, direct on-chain ML-DSA and Falcon verifiers (for example Blueshift's) have made the zk detour unnecessary for signatures. Bonsol's repository was last updated in April 2026."
+   ],
+   "author": "BTQ Technologies with Bonsol Labs",
+   "proposed": "2025-10-23",
+   "updated": "2025-10-23",
+   "algorithms": [
+    "ML-DSA (FIPS 204), verified off-chain",
+    "RISC Zero STARK wrapped in Groth16 (BN254) for on-chain verification"
+   ],
+   "kind": "Lattice (ML-DSA) via zk proof",
+   "layer": "programs",
+   "mechanism": "Off-chain zkVM proves ML-DSA verification; Bonsol program verifies a Groth16 proof on-chain",
+   "migration": "Opt-in demonstration; no user-facing product or migration path was released.",
+   "links": [
+    {
+     "label": "BTQ press release (PR Newswire, 2025-10-23)",
+     "type": "blog",
+     "url": "https://www.prnewswire.com/news-releases/btq-technologies-partners-with-bonsol-labs-to-achieve-industry-first-nist-standardized-post-quantum-cryptography-signature-verification-on-solana-302592494.html"
+    },
+    {
+     "label": "Bonsol docs: STARK-to-Groth16 conversion",
+     "type": "github",
+     "url": "https://github.com/bonsol-collective/bonsol/blob/main/docs/docs/explanation/what-is-bonsol.md"
+    },
+    {
+     "label": "Crypto Briefing coverage",
+     "type": "news",
+     "url": "https://cryptobriefing.com/btq-bonsol-labs-quantum-cryptography-solana"
+    },
+    {
+     "label": "Direct on-chain ML-DSA verifier (Blueshift)",
+     "type": "self",
+     "url": "#q-eco-blueshift-solana-ml-dsa"
+    }
+   ]
+  },
+  {
+   "id": "eco-blueshift-winternitz-vault",
+   "name": "Solana Winternitz Vault",
+   "aka": "Opt-in hash-based lamports vault by Dean Little (Blueshift)",
+   "scope": "ecosystem",
+   "status": "prototype",
+   "statusLabel": "Open-source proof of concept (superseded)",
+   "desc": [
+    "The Solana Winternitz Vault is a small open-source Solana program, published by Dean Little (now at Blueshift) on 3 January 2025, that holds SOL behind a Winternitz one-time signature instead of an Ed25519 key. The user generates a Winternitz keypair off-chain, hashes its public key into a Merkle root, and uses that root as the seed of a program-derived address (PDA) that holds the funds. To spend, the user signs the amount and the destination accounts with the one-time key; the program recovers the public key from the signature, checks it against the PDA seed, pays out, and closes the vault, sending any change to a new vault so no key is ever used twice. Hashes are truncated Keccak-256 (224 bits) to fit Solana's instruction limits. Because the security rests only on a hash function, Shor's algorithm does not apply. Press coverage at the time (\"Solana is now quantum resistant\") overstated it: it is opt-in, protects only SOL deliberately moved into a vault, and does nothing for ordinary Ed25519 accounts.",
+    "Limits: the code has had no commits since 9 January 2025, carries no audit, and its README calls the author \"a pretty good dev larping as a cryptographer\". It also warns that if the program's upgrade authority is an ordinary keypair, vault funds are still exposed. On 8 December 2026 no program existed at the address hard-coded in the repository (wntrRTss…) on mainnet, devnet or testnet, so later claims that the vault has been \"operational on Solana\" for two years (Solana Foundation, April 2026) are best read as \"code anyone can deploy\". Blueshift says the vault was its proof of concept and that its deployed successor is Winterwallet. Blueshift also says it is the only Solana-specific post-quantum solution cited in Google's 2026 ECDLP whitepaper."
+   ],
+   "author": "Dean Little (Blueshift)",
+   "proposed": "2025-01-03",
+   "updated": "2025-01-09",
+   "algorithms": [
+    "Winternitz one-time signatures (truncated Keccak-256, 224-bit)"
+   ],
+   "kind": "One-time signatures (Winternitz)",
+   "layer": "accounts",
+   "mechanism": "On-chain program; users move SOL into a vault PDA derived from a Winternitz public key",
+   "migration": "Opt-in: only SOL deliberately moved into a vault is protected; ordinary Ed25519 accounts are unchanged.",
+   "links": [
+    {
+     "label": "GitHub repository (blueshift-gg/solana-winternitz-vault)",
+     "type": "github",
+     "url": "https://github.com/blueshift-gg/solana-winternitz-vault"
+    },
+    {
+     "label": "Blueshift research: Quantum-Proofing Solana (2026-04-27)",
+     "type": "blog",
+     "url": "https://blueshift.gg/research/quantum-proofing-solana"
+    },
+    {
+     "label": "Solana Foundation: quantum readiness (cites the vault, 2026-04-27)",
+     "type": "blog",
+     "url": "https://solana.com/news/quantum-readiness"
+    },
+    {
+     "label": "Cointelegraph coverage (January 2025)",
+     "type": "news",
+     "url": "https://cointelegraph.com/news/solana-is-now-quantum-resistant-solana-dev-claims"
+    },
+    {
+     "label": "Decrypt: what 'quantum resistant' actually means",
+     "type": "news",
+     "url": "https://decrypt.co/299511/solana-quantum-resistant-what-mean"
+    },
+    {
+     "label": "Successor: Winterwallet",
+     "type": "self",
+     "url": "#q-eco-blueshift-winterwallet"
+    }
+   ]
+  },
+  {
+   "id": "eco-altitude-asset-defense-framework",
+   "name": "Altitude Asset Defense Framework",
+   "aka": "Squads' plan for post-quantum signing in Altitude business accounts",
+   "scope": "ecosystem",
+   "status": "research",
+   "statusLabel": "Announced roadmap (rollout planned Q1 2027)",
+   "desc": [
+    "Altitude is a business-banking product built by Squads on top of its smart-account program. On 7 December 2026 it published the \"Asset Defense Framework\", which explains how Altitude accounts separate the account holding a company's assets from the keys allowed to control it. Each member signs through a 2-of-3 smart account (an email signer via Turnkey, a device passkey, and a recovery signer via Privy, or a YubiKey), and company-level approval thresholds sit on top. Because signers can be swapped while balances and vault addresses stay put, Altitude says it can add post-quantum signing methods later without asking customers to migrate. Squads says it already has a working Falcon-512 (FN-DSA-512) implementation on Solana mainnet, is adding ML-DSA, and plans a broader production rollout in early Q1 2027, with a target design that mixes lattice-based and hash-based keys across authentication and recovery.",
+    "This is a plan, not a shipped feature: no post-quantum signing is available to Altitude customers yet, and Squads says delivery depends on its own infrastructure work and on Turnkey, Privy, platform passkeys and hardware vendors supporting post-quantum keys. Today's Altitude signers are all classical (Ed25519 or passkey curves), and every transaction still needs an Ed25519 fee payer. The value of the design for SOL holders is that a smart account's address is a PDA, so its signers can be upgraded in place when post-quantum options are ready."
+   ],
+   "author": "Altitude (Squads)",
+   "proposed": "2026-12-07",
+   "updated": "2026-12-08",
+   "algorithms": [
+    "Falcon-512 (FN-DSA-512)",
+    "ML-DSA (planned)",
+    "Hash-based signatures (planned, unspecified)"
+   ],
+   "kind": "Migration plan (lattice + hash-based)",
+   "layer": "accounts",
+   "mechanism": "Smart-account (PDA) business accounts whose signers can be swapped for post-quantum ones",
+   "migration": "Opt-in and in place: customers keep their account addresses and add post-quantum signers when offered.",
+   "links": [
+    {
+     "label": "Altitude blog: Introducing the Asset Defense Framework (2026-12-07)",
+     "type": "blog",
+     "url": "https://altitude.xyz/blog/asset-defense-framework"
+    },
+    {
+     "label": "Solana on X (2026-12-08)",
+     "type": "x",
+     "url": "https://x.com/solana/status/2130225897122722276"
+    },
+    {
+     "label": "crypto.news coverage",
+     "type": "news",
+     "url": "https://crypto.news/solana-businesses-get-a-path-to-quantum-resistant-signing-with-altitude/"
+    },
+    {
+     "label": "Squads Falcon-512 multisig test",
+     "type": "self",
+     "url": "#q-eco-squads-falcon-multisig"
+    }
+   ]
+  },
+  {
+   "id": "eco-bunker-mode-staked-sol",
+   "name": "\"Bunker mode\" for staked SOL",
+   "aka": "A post-quantum 2-of-3 multisig as custodian of a stake account's lockup",
+   "scope": "ecosystem",
+   "status": "discussion",
+   "statusLabel": "Proposal (X post)",
+   "desc": [
+    "Solana co-founder Anatoly Yakovenko proposed a \"very boring pqc bunker mode\" for staked SOL that uses features Solana already has. A stake account's lockup is controlled by a custodian, and while the lockup is active an early withdrawal needs both the withdrawal key and the custodian. Bunker mode makes the custodian a 2-of-3 multisig whose members sign with post-quantum keys (Squads has tested Falcon-512 voting members on mainnet) and keeps the normal withdrawal key offline in cold storage. A quantum attacker would have to beat both the withdrawal key and the post-quantum multisig, and the multisig's keys can be rotated as standards change.",
+    "It needs no network upgrade, but the protection only lasts while the lockup is active, and it covers staked SOL, not ordinary wallets or fee payers. In the replies Yakovenko also argued that, in a real emergency, \"the fork that burns all the non pq tokens is the only economically viable fork\", a view about network-wide policy, not something this design does. The coverage here is secondary: no primary link to the X post was available."
+   ],
+   "author": "Anatoly Yakovenko (Solana co-founder)",
+   "proposed": "2026-11-30",
+   "updated": "2026-11-30",
+   "algorithms": [
+    "Falcon-512 (multisig members, per the Squads test)"
+   ],
+   "kind": "Lattice (Falcon-512) via multisig",
+   "layer": "accounts",
+   "mechanism": "Wallet-level setup using the existing stake program's lockup custodian and a Squads multisig",
+   "migration": "Opt-in: only stake accounts set up this way gain the extra post-quantum layer, and only while locked.",
+   "links": [
+    {
+     "label": "crypto.news coverage",
+     "type": "news",
+     "url": "https://crypto.news/solana-post-quantum-bunker-mode-staked-sol/"
+    },
+    {
+     "label": "Squads Falcon-512 multisig test",
+     "type": "self",
+     "url": "#q-eco-squads-falcon-multisig"
+    }
+   ]
+  },
+  {
+   "id": "eco-blueshift-solana-hawk512",
+   "name": "solana-hawk512 — HAWK-512 verification (deprecated)",
+   "aka": "Blueshift's HAWK-512 verifier, retired after a key-recovery attack",
+   "scope": "ecosystem",
+   "status": "withdrawn",
+   "statusLabel": "Deprecated (scheme broken)",
+   "desc": [
+    "In May 2026 Blueshift released solana-hawk512, a library for verifying HAWK-512 signatures inside Solana programs. HAWK was a lattice-based candidate in NIST's \"additional signatures\" competition, attractive because its signatures are small. Blueshift's verifier used integer-only arithmetic so every validator would agree bit for bit, and cost about 365,000 compute units per check with a prepared key. On 29 July 2026 HAWK was withdrawn from the NIST process after a key-recovery attack (IACR ePrint 2026/1593) cut HAWK-512's estimated security from about 2^150 to 2^108 gates and recovered HAWK-256 keys in hours. Blueshift marked the repository \"DEPRECATED - do not use for anything that needs security\", saying no parameter change saves the scheme.",
+    "The episode is a useful warning for Solana's migration: newer post-quantum schemes can fall to new mathematics, which is why teams such as Squads say they want to mix lattice and hash-based keys rather than rely on one family. No funds are known to have depended on this library. Blueshift has since moved on to other NIST candidates, publishing a MAYO-2 (multivariate) verifier for Solana in December 2026; MAYO is a different mathematical family that this tracker's family filter does not yet cover."
+   ],
+   "author": "Blueshift",
+   "proposed": "2026-05-17",
+   "updated": "2026-08-24",
+   "algorithms": [
+    "HAWK-512 (withdrawn NIST additional-signature candidate)"
+   ],
+   "kind": "Lattice (HAWK-512, broken)",
+   "layer": "programs",
+   "mechanism": "Rust crate compiled into on-chain programs (verify only); now deprecated",
+   "migration": "Opt-in library, now deprecated; nothing depended on it at protocol level.",
+   "links": [
+    {
+     "label": "GitHub repository (blueshift-gg/solana-hawk512)",
+     "type": "github",
+     "url": "https://github.com/blueshift-gg/solana-hawk512"
+    },
+    {
+     "label": "HAWK withdrawal notice",
+     "type": "other",
+     "url": "https://hawk-sign.info/#withdrawal"
+    },
+    {
+     "label": "HAWK-n Key Recovery Reduces to SVP in Dimension n/2 + 1 (ePrint 2026/1593)",
+     "type": "paper",
+     "url": "https://eprint.iacr.org/2026/1593"
+    },
+    {
+     "label": "Follow-on: Blueshift MAYO-2 verifier (December 2026)",
+     "type": "github",
+     "url": "https://github.com/blueshift-gg/solana-mayo2"
+    }
+   ]
+  },
+  {
+   "id": "research-openai-anthropic-crypto-weaknesses-statement",
+   "name": "OpenAI & Anthropic — statement on the disclosed cryptographic weaknesses",
+   "aka": "Joint statement from OpenAI and Anthropic on recent advances in cryptography",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Company statement",
+   "desc": [
+    "On December 5, 2026 OpenAI and Anthropic said that, while testing unreleased models, their researchers \"separately found weaknesses in some of the cryptography that protects the internet,\" that the weaknesses \"are in the underlying mathematics and have always existed,\" and that they \"do not affect NIST's post-quantum standards and they aren't an immediate threat to the public.\" They said the government's December 2 announcement referred to these discoveries, that the weaknesses are \"unrelated to Anthropic's recent papers on lattice cryptography,\" and that the new standards \"rely on different math principles that do not share the same weaknesses.\" Neither company named the affected algorithms; both said they have restricted access to the findings, are not publishing methods or timelines, and are moving their own systems to post-quantum cryptography in the first half of 2027. The next day Reuters, via CNBC, reported from anonymous sources that the NSA is weighing restrictions on AI-powered cryptography research and that Google, OpenAI and Anthropic had paused such work at its request.",
+    "This statement is the clearest public pointer to where the December risk sits: in cryptography already deployed, not in the NIST post-quantum algorithms Solana would migrate to, which the companies say do not share the weakness. It does not say which schemes, so it neither confirms nor rules out Ed25519 or BLS12-381; Valsorda's reading of the NSA advisory points at 256-bit elliptic curves, but that remains inference. For Solana holders the practical takeaways are that a post-quantum migration is still the fix rather than part of the problem, and that the uncertainty about Ed25519 is now about more than quantum hardware timelines."
+   ],
+   "author": "OpenAI and Anthropic",
+   "proposed": "2026-12-05",
+   "updated": "2026-12-06",
+   "algorithms": [
+    "n/a (undisclosed weaknesses in currently deployed cryptography)"
+   ],
+   "kind": "Threat research",
+   "layer": "cross_layer",
+   "mechanism": "Company statement (no protocol change)",
+   "migration": "Not applicable: research on the threat, not a migration.",
+   "links": [
+    {
+     "label": "Joint statement (OpenAI)",
+     "type": "blog",
+     "url": "https://openai.com/index/joint-statement-recent-advances-cryptography/"
+    },
+    {
+     "label": "CNBC: OpenAI and Anthropic speeding up efforts (2026-12-06)",
+     "type": "news",
+     "url": "https://www.cnbc.com/2026/12/06/openai-anthropic-accelerating-efforts-to-prevent-cryptography-attacks.html"
+    },
+    {
+     "label": "CNBC/Reuters: NSA weighing restrictions on AI cryptography work (2026-12-06)",
+     "type": "news",
+     "url": "https://www.cnbc.com/2026/12/06/nsa-ai-restrictions-cryptography.html"
+    },
+    {
+     "label": "The NSA advisory these discoveries prompted",
+     "type": "self",
+     "url": "#q-research-nsa-pqc-advisory-2026"
+    },
+    {
+     "label": "Anthropic's lattice papers (unrelated, per this statement)",
+     "type": "self",
+     "url": "#q-research-anthropic-lattice-papers"
+    }
+   ]
+  },
+  {
+   "id": "research-coinbase-quantum-board-and-code-red",
+   "name": "Coinbase — quantum advisory board and \"Code Red\"",
+   "aka": "Independent Advisory Board on Quantum Computing and Blockchain; CEO memo of 2026-12-03",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Position paper + exchange response",
+   "desc": [
+    "In January 2026 Coinbase formed an Independent Advisory Board on Quantum Computing and Blockchain: Scott Aaronson, Dan Boneh, Justin Drake, Sreeram Kannan, Yehuda Lindell and Dahlia Malkhi. Its first position paper (April 21, 2026) says a large fault-tolerant quantum computer will eventually be built, that the threat is \"not imminent but is now clearly on the horizon,\" and that the board is \"not confident\" that a cryptographically relevant machine won't exist by 2035. It argues the timeline debate matters less than starting migrations now, at both the consensus and execution layers, and urges each chain to decide early what happens to dormant wallets that never migrate. On December 3, 2026, after the NSA advisory, CEO Brian Armstrong declared a company-wide \"Code Red\" making post-quantum protection of customer funds the top priority through year-end. Press coverage of the memo (we could not locate the original post) ties it mainly to Bitcoin custody, and it is not a finding about any algorithm.",
+    "The paper's Solana section describes the opt-in Solana Winternitz Vault, a hash-based vault users can move funds into. More useful for Solana is its execution-layer analysis: it notes that EdDSA keys are already derived by hashing a secret seed, as the standard prescribes, so a chain could later accept a post-quantum zero-knowledge proof of that seed instead of an Ed25519 signature, keeping existing addresses (it flags such proofs as expensive). It also says no post-quantum scheme has BLS's simple aggregation, so consensus built on aggregate signatures has no \"plug-and-play\" replacement; that applies to Alpenglow's BLS votes. The Code Red changes nothing about Solana's own exposure."
+   ],
+   "author": "Coinbase Independent Advisory Board (Aaronson, Boneh, Drake, Kannan, Lindell, Malkhi); Brian Armstrong (Coinbase)",
+   "proposed": "2026-01-21",
+   "updated": "2026-12-03",
+   "algorithms": [
+    "Shor's algorithm (ECDLP-256)"
+   ],
+   "kind": "Threat research",
+   "layer": "cross_layer",
+   "mechanism": "Advisory-board position paper; exchange security program (no protocol change)",
+   "migration": "Not applicable: research on the threat, not a migration.",
+   "links": [
+    {
+     "label": "Position paper (PDF, 2026-04-21)",
+     "type": "paper",
+     "url": "https://assets.ctfassets.net/sygt3q11s4a9/6EjYavuGdtJDYCqaJrASj9/9f464a8bf26f44bd6c85710fe7e4a29f/Quantum_Computing_and_Blockchain_v10.3_15April2026.pdf"
+    },
+    {
+     "label": "Coinbase blog: position paper published",
+     "type": "blog",
+     "url": "https://www.coinbase.com/blog/coinbase-quantum-advisory-council-publishes-position-paper-on-quantum-computing-and-blockchain"
+    },
+    {
+     "label": "Coinbase blog: board established",
+     "type": "blog",
+     "url": "https://www.coinbase.com/blog/coinbase-establishes-independent-advisory-board-on-quantum-computing-and-blockchain"
+    },
+    {
+     "label": "Fortune: board launch (2026-01-21)",
+     "type": "news",
+     "url": "https://fortune.com/2026/01/21/coinbase-launches-expert-board-to-assess-quantum-computing-threat/"
+    },
+    {
+     "label": "Cointelegraph: Code Red (2026-12-03)",
+     "type": "news",
+     "url": "https://cointelegraph.com/news/coinbase-declares-code-red-speed-up-quantum-security-upgrades"
+    },
+    {
+     "label": "Seed-proof migration for EdDSA chains",
+     "type": "self",
+     "url": "#q-research-eddsa-seed-proof-migration"
+    },
+    {
+     "label": "The NSA advisory that prompted the Code Red",
+     "type": "self",
+     "url": "#q-research-nsa-pqc-advisory-2026"
+    },
+    {
+     "label": "Alpenglow BLS12-381 votes (Halborn advisory)",
+     "type": "self",
+     "url": "#q-research-halborn-elliptic-curve-exposure-advisory"
+    }
+   ]
+  },
+  {
+   "id": "research-halborn-elliptic-curve-exposure-advisory",
+   "name": "Halborn — Elliptic-curve exposure across Bitcoin, EVM, Solana and Canton",
+   "aka": "Technical advisory, 2026-12-03 (living document)",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Security-firm advisory",
+   "desc": [
+    "Blockchain security firm Halborn published a technical advisory applying the December NSA advisory, the AI-lab disclosures and the published quantum resource estimates to every curve used by four networks. Its headline judgement is \"nothing is broken yet\": no algorithm in the advisory had been publicly broken as of December 3, and its ratings describe exposure only if the reported weakness is confirmed. It argues the curves most directly implicated are not Bitcoin's secp256k1 but Curve25519, P-256 and the pairing curves BN254 and BLS12-381, and it frames everything around two open questions: whether the disclosed attack is classical or quantum, and whether it is generic to 256-bit discrete logs or specific to certain curve structures. It notes Bitcoin developers including Adam Back and Matt Corallo dispute that the NSA advisory signals anything new. Halborn calls this a living document and says it re-scores ratings as new research appears.",
+    "Its Solana section is the most specific public mapping of the December news onto Solana. It rates Token-2022 confidential balances (twisted ElGamal on Ristretto255, a Curve25519 group) \"critical,\" because ciphertexts stay on chain forever and could be decrypted retroactively, a privacy loss rather than theft; Alpenglow's BLS12-381 votes and alt_bn128 Groth16 verifiers \"high\"; and Ed25519 accounts and authorities \"high,\" naming upgrade, mint and freeze authorities, multisig signers and stake authorities as the highest-value targets. It puts Curve25519's quantum cost on par with secp256k1. Its suggested steps: put authorities behind timelocked governance or diverse multisig, register post-quantum recovery keys when Solana offers them, and confirm keys are seed-derived so seed-ownership proofs remain possible. Halborn also reports Solana Foundation targets (post-quantum asset security by March 31, 2027; replacing BLS votes by end of 2027), which match the Foundation's own December 3 roadmap."
+   ],
+   "author": "Halborn",
+   "proposed": "2026-12-03",
+   "updated": "2026-12-03",
+   "algorithms": [
+    "n/a (exposure assessment of Ed25519, Ristretto255, BLS12-381, BN254)"
+   ],
+   "kind": "Threat research",
+   "layer": "cross_layer",
+   "mechanism": "Security-firm risk assessment (no protocol change)",
+   "migration": "Not applicable: research on the threat, not a migration.",
+   "links": [
+    {
+     "label": "Halborn technical advisory (PDF)",
+     "type": "paper",
+     "url": "https://cdn.mainframe.halborn.com/Elliptic_Curve_Exposure_Technical_Advisory_Halborn_4661cc0faf.pdf"
+    },
+    {
+     "label": "The NSA advisory it assesses",
+     "type": "self",
+     "url": "#q-research-nsa-pqc-advisory-2026"
+    },
+    {
+     "label": "Seed-ownership proofs for EdDSA keys",
+     "type": "self",
+     "url": "#q-research-eddsa-seed-proof-migration"
+    }
+   ]
+  },
+  {
+   "id": "research-industry-pqc-joint-statement-2026",
+   "name": "Tech industry joint statement on post-quantum migration",
+   "aka": "Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI, Oracle (and Meta, per Anthropic's page)",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Industry statement",
+   "desc": [
+    "Hours after the NSA advisory, a group of large technology companies issued a two-sentence statement: \"We strongly support the guidance issued by the U.S. government urging organizations to move to the algorithms in the National Institute of Standards and Technology (NIST) Post-Quantum Cryptography (PQC) standards and to accelerate the migration as soon as possible,\" adding that they are working to help organizations and governments implement it. Sources differ on who signed: CNBC and most press list eight companies (Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI, Oracle), while the copy on Anthropic's site also lists Meta. Cloudflare CEO Matthew Prince told CNBC, \"Do not ignore this. Do not underestimate it.\" The UK's NCSC and Australia's ASD issued their own guidance the same week; the NCSC reaffirmed its existing plan to finish the highest-priority migration work by 2031.",
+    "The statement contains no new technical finding. It is about moving internet infrastructure (TLS, certificates, code signing) to NIST's post-quantum algorithms, not about blockchains, and it names no broken algorithm. For Solana, its effect is indirect: RPC providers, wallets' web stacks and custodians will move to post-quantum TLS on the big providers' schedules, while on-chain Ed25519 signatures and BLS votes change only through Solana's own protocol process. The market reaction (CNBC reported bitcoin down 12% on December 3) reflected fear about the unnamed weakness, not anything this statement disclosed."
+   ],
+   "author": "Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI, Oracle (Meta also listed on Anthropic's copy)",
+   "proposed": "2026-12-02",
+   "updated": "2026-12-03",
+   "algorithms": [
+    "ML-KEM (FIPS 203)",
+    "ML-DSA (FIPS 204)",
+    "SLH-DSA (FIPS 205)"
+   ],
+   "kind": "Industry context",
+   "layer": "cross_layer",
+   "mechanism": "Public statement (no protocol change)",
+   "migration": "Not applicable: industry statement about internet infrastructure, not a Solana migration.",
+   "links": [
+    {
+     "label": "Joint statement (Anthropic)",
+     "type": "blog",
+     "url": "https://www.anthropic.com/news/joint-statement-post-quantum-cryptography"
+    },
+    {
+     "label": "CNBC: 'Do not ignore this' (2026-12-03)",
+     "type": "news",
+     "url": "https://www.cnbc.com/2026/12/03/tech-microsoft-anthropic-quantum-crypto-nsa-warning.html"
+    },
+    {
+     "label": "SecurityWeek: governments and tech giants urge faster transition",
+     "type": "news",
+     "url": "https://www.securityweek.com/governments-tech-giants-urge-faster-transition-to-post-quantum-cryptography/"
+    },
+    {
+     "label": "UK NCSC advisory",
+     "type": "other",
+     "url": "https://www.ncsc.gov.uk/news/ncsc-advises-urgent-action-on-migration-to-post-quantum-cryptography"
+    },
+    {
+     "label": "Australian Signals Directorate: AI and the future of cryptography",
+     "type": "other",
+     "url": "https://www.cyber.gov.au/blog/ai-and-the-future-of-cryptography"
+    },
+    {
+     "label": "CNBC: bitcoin drops 12% (2026-12-03)",
+     "type": "news",
+     "url": "https://www.cnbc.com/2026/12/03/bitcoin-btc-crypto-quantum-security-risks.html"
+    },
+    {
+     "label": "The NSA advisory it endorses",
+     "type": "self",
+     "url": "#q-research-nsa-pqc-advisory-2026"
+    }
+   ]
+  },
+  {
+   "id": "research-nsa-pqc-advisory-2026",
+   "name": "NSA advisory — Immediate Actions to Push Toward Post-Quantum",
+   "aka": "Cybersecurity Advisory PP-26-4956, plus the ONCD/NSA/CISA joint statement of 2026-12-02",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Government advisory",
+   "desc": [
+    "The NSA's advisory, dated December 2026 and published with a press release on December 2, lists six steps for national security system owners: inventory cryptography, move TLS to 1.3 with approved profiles, stand up post-quantum certificate authorities (with RSA-3072 or P-384 as interim roots), replace certificates and code signing, update software and firmware, and isolate what cannot be upgraded. The inventory step says to flag algorithms not approved in CNSA 2.0 or CNSA 1.0, naming \"elliptic curves other than P-384 or P-521 for ECDH or ECDSA, EdDSA, deprecated Diffie-Hellman groups, pairing-based cryptography.\" A same-day statement from the White House Office of the National Cyber Director, NSA and CISA says \"American SI companies have disclosed discoveries that impact the security of some cryptography currently in use,\" and that \"recent SI advances do not present an immediate and widespread threat to that cryptography.\" No algorithm is named as broken, and the advisory does not cite a quantum computer. Cryptographer Filippo Valsorda reads the wording as implying a classical (non-quantum) weakening of 256-bit curves, P-256 and Curve25519/Ed25519 included, that leaves them \"likely broken or significantly weaker than we thought\"; that is his inference, and some Bitcoin developers dispute it, per Halborn.",
+    "This is the item that most directly names Solana's primitives: EdDSA (every Solana account, validator identity and vote key) and pairing-based cryptography (Alpenglow's BLS12-381 votes, alt_bn128 Groth16 verifiers) are both on the flag list. Two calming facts: neither was ever approved under CNSA 1.0, which allows only P-384 for elliptic curves, so their appearance is consistent with long-standing policy; and the advisory binds US national security systems, not public blockchains. What it does not mean: no Solana key has been shown to be breakable, and the government's own assessment is no immediate, widespread threat. What it would mean if Valsorda's reading is right: the risk to Ed25519 and BLS12-381 would no longer depend on quantum hardware, so the qubit estimates elsewhere in this tracker would stop bounding the timeline for those keys."
+   ],
+   "author": "National Security Agency; Office of the National Cyber Director; CISA",
+   "proposed": "2026-12-01",
+   "updated": "2026-12-02",
+   "algorithms": [
+    "n/a (undisclosed weakness; advisory flags EdDSA, non-P-384/521 curves and pairing-based cryptography)"
+   ],
+   "kind": "Government guidance",
+   "layer": "cross_layer",
+   "mechanism": "Government advisory (no protocol change)",
+   "migration": "Not applicable: guidance for US national security systems, not a Solana migration.",
+   "links": [
+    {
+     "label": "NSA advisory PP-26-4956 (PDF)",
+     "type": "other",
+     "url": "https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF"
+    },
+    {
+     "label": "NSA press release (2026-12-02)",
+     "type": "other",
+     "url": "https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/"
+    },
+    {
+     "label": "ONCD/NSA/CISA joint statement (CISA)",
+     "type": "other",
+     "url": "https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities"
+    },
+    {
+     "label": "Filippo Valsorda: What to Make of the NSA Advisory",
+     "type": "blog",
+     "url": "https://words.filippo.io/nsa-advisory/"
+    },
+    {
+     "label": "VentureBeat coverage",
+     "type": "news",
+     "url": "https://venturebeat.com/security/nsa-cites-ai-discoveries-in-encryption-warning-as-a-cryptographer-says-the-threat-may-not-require-quantum-computers"
+    },
+    {
+     "label": "CNBC (2026-12-02)",
+     "type": "news",
+     "url": "https://www.cnbc.com/2026/12/02/nsa-post-quantum-cryptography-ai-risk.html"
+    },
+    {
+     "label": "Industry joint statement backing the advisory",
+     "type": "self",
+     "url": "#q-research-industry-pqc-joint-statement-2026"
+    },
+    {
+     "label": "OpenAI/Anthropic statement on the disclosed weaknesses",
+     "type": "self",
+     "url": "#q-research-openai-anthropic-crypto-weaknesses-statement"
+    },
+    {
+     "label": "Halborn: what the advisory means for Solana's curves",
+     "type": "self",
+     "url": "#q-research-halborn-elliptic-curve-exposure-advisory"
+    }
+   ]
+  },
+  {
+   "id": "research-anthropic-lattice-papers",
+   "name": "Anthropic — Claude-found quantum algorithm for Module-LWE",
+   "aka": "Four papers on lattices, incl. \"Galactic quasi-polynomial quantum algorithms for integral and module lattices\"",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Papers + Lean proofs",
+   "desc": [
+    "On November 30, 2026 Anthropic released four theoretical papers on lattice cryptography, with machine-checked Lean 4 proofs, saying the results were found using unreleased Claude models. The headline paper gives a quantum algorithm that solves search Module-LWE, the problem family behind ML-KEM and ML-DSA, in quasi-polynomial time for every fixed rank, but only asymptotically, for \"very large key sizes (much larger than are used in reality).\" Anthropic said the results \"do not have practical, real-world consequences for today's security systems,\" that at real key sizes the method is \"dramatically slower\" than existing attacks, that it tested whether it could become a practical threat (\"it could not\"), and that it still considers ML-KEM and ML-DSA \"two of the strongest public key algorithms available.\" It added that the results \"lower our long-term confidence in structured lattices,\" while the other three papers raise confidence in unstructured lattices. The 21-member Cryptography Incident Review Group, briefed on November 16, called the attack's scale \"galactic,\" said it \"falls far short of compromising the current NIST standards,\" and recommended continuing the post-quantum transition.",
+    "For Solana this says nothing new about today's exposure. Ed25519 accounts and Alpenglow's BLS votes are elliptic-curve schemes; this work does not touch them (the threat to them is still Shor's algorithm on a future quantum computer). It also does not break any candidate Solana might migrate to: Falcon is a structured (NTRU) lattice scheme, so the \"lower long-term confidence\" point applies to its family in principle, but Anthropic reported no practical attack on any deployed scheme, and hash-based options (Winternitz, SLH-DSA) rely on hash functions, not lattices. The practical lesson matches the reviewers': keep migrating, and favour hybrid or swappable designs. A separate December 5 statement from OpenAI and Anthropic said the unnamed weaknesses behind the NSA advisory are unrelated to these papers."
+   ],
+   "author": "Anthropic (results found with an internal research Claude model)",
+   "proposed": "2026-11-30",
+   "updated": "2026-11-30",
+   "algorithms": [
+    "Quantum algorithm for Module-LWE (problem behind ML-KEM and ML-DSA)"
+   ],
+   "kind": "Lattice (Module-LWE)",
+   "layer": "cross_layer",
+   "mechanism": "Theoretical cryptanalysis papers (no protocol change)",
+   "migration": "Not applicable: research on the threat, not a migration.",
+   "links": [
+    {
+     "label": "Papers and Lean 4 proofs (anthropics/formal-math)",
+     "type": "github",
+     "url": "https://github.com/anthropics/formal-math/tree/main/lattices"
+    },
+    {
+     "label": "Anthropic announcement on X (2026-11-30)",
+     "type": "x",
+     "url": "https://x.com/AnthropicAI/status/2127538548119339339"
+    },
+    {
+     "label": "Cryptography Incident Review Group statement",
+     "type": "other",
+     "url": "https://cirg.org/statements/1/"
+    },
+    {
+     "label": "CNBC coverage (2026-12-01)",
+     "type": "news",
+     "url": "https://www.cnbc.com/2026/12/01/anthropic-ai-math-security-shortcut.html"
+    },
+    {
+     "label": "The Hacker News coverage",
+     "type": "news",
+     "url": "https://thehackernews.com/2026/12/anthropics-ai-discovers-new-attack-on.html"
+    },
+    {
+     "label": "Earlier Claude-found attack on HAWK",
+     "type": "self",
+     "url": "#q-research-anthropic-hawk-attack"
+    },
+    {
+     "label": "OpenAI/Anthropic: NSA-cited weaknesses are unrelated",
+     "type": "self",
+     "url": "#q-research-openai-anthropic-crypto-weaknesses-statement"
+    },
+    {
+     "label": "NIST standards affected in theory (ML-KEM, ML-DSA)",
+     "type": "self",
+     "url": "#q-research-nist-pqc-standards"
+    }
+   ]
+  },
+  {
+   "id": "research-nist-pqc-standards",
+   "name": "NIST PQC standards — FIPS 204, FIPS 205 and the pending FIPS 206",
+   "aka": "ML-DSA and SLH-DSA final (Aug 2024); FN-DSA/Falcon in development; NIST IR 8547 transition timeline",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Standards (FIPS 206 pending)",
+   "desc": [
+    "On August 13, 2024 NIST published its first post-quantum standards: FIPS 203 (ML-KEM, key establishment), FIPS 204 (ML-DSA, lattice-based signatures) and FIPS 205 (SLH-DSA, stateless hash-based signatures). A fourth, FIPS 206 (FN-DSA, derived from Falcon), has still not been published even as a public draft as of December 2026: NIST's October 2026 transition report says it is \"developing\" it, and on September 28, 2026 the FIPS 206 team proposed on the pqc-forum a new plan to specify a single fixed-point signing procedure validated by known-answer tests. NIST also selected HQC as a backup key-establishment scheme and is running a separate competition for additional signatures. NIST IR 8547 (final, October 2026) marks ECDSA, EdDSA and RSA signatures as deprecated after 2030 and disallowed under NIST standards after 2035.",
+    "For Solana, two things follow. First, EdDSA, the family Ed25519 belongs to, is on a published federal phase-out schedule for quantum reasons, independent of any December 2026 news. Second, the signature Solana's client teams have reportedly gravitated to, Falcon, is the one NIST scheme not yet final; ML-DSA and SLH-DSA are final but have much larger signatures, which matters for Solana's 1,232-byte transaction limit. A not-yet-final FIPS is a compliance and stability question, not evidence that Falcon is weak. Anthropic's November 2026 lattice papers concern the structured-lattice problems behind ML-KEM and ML-DSA, and do not break any of these standards."
+   ],
+   "author": "National Institute of Standards and Technology (NIST)",
+   "proposed": "2024-08-13",
+   "updated": "2026-10-21",
+   "algorithms": [
+    "ML-DSA (FIPS 204)",
+    "SLH-DSA (FIPS 205)",
+    "FN-DSA / Falcon (FIPS 206, pending)"
+   ],
+   "kind": "Standards (lattice + hash)",
+   "layer": "cross_layer",
+   "mechanism": "Federal standards and transition guidance (no Solana protocol change)",
+   "migration": "Not applicable: standards a Solana migration would draw on; NIST's deprecation dates bind US federal systems, not blockchains.",
+   "links": [
+    {
+     "label": "FIPS 204 (ML-DSA)",
+     "type": "other",
+     "url": "https://csrc.nist.gov/pubs/fips/204/final"
+    },
+    {
+     "label": "FIPS 205 (SLH-DSA)",
+     "type": "other",
+     "url": "https://csrc.nist.gov/pubs/fips/205/final"
+    },
+    {
+     "label": "FIPS 203 (ML-KEM)",
+     "type": "other",
+     "url": "https://csrc.nist.gov/pubs/fips/203/final"
+    },
+    {
+     "label": "NIST IR 8547 final: transition timeline (Oct 2026)",
+     "type": "paper",
+     "url": "https://csrc.nist.gov/pubs/ir/8547/final"
+    },
+    {
+     "label": "NIST pqc-forum: new plan for FN-DSA (2026-09-28)",
+     "type": "forum",
+     "url": "https://groups.google.com/a/list.nist.gov/g/pqc-forum/c/7z-y5qp-W2Y/m/a11CmUsuBQAJ"
+    },
+    {
+     "label": "NIST PQC project page",
+     "type": "other",
+     "url": "https://csrc.nist.gov/projects/post-quantum-cryptography"
+    },
+    {
+     "label": "BeInCrypto: Anza and Firedancer select Falcon",
+     "type": "news",
+     "url": "https://beincrypto.com/ethereum-solana-quantum-threat/"
+    },
+    {
+     "label": "Solana docs: transactions (1,232-byte limit)",
+     "type": "other",
+     "url": "https://solana.com/docs/core/transactions"
+    },
+    {
+     "label": "Anthropic's lattice papers (structured lattices)",
+     "type": "self",
+     "url": "#q-research-anthropic-lattice-papers"
+    }
+   ]
+  },
+  {
+   "id": "research-ionq-trapped-ion-ecdlp-estimate",
+   "name": "IonQ — 256-bit ECDLP in ~26 days on ~20,000 trapped ions",
+   "aka": "Computing 256-bit elliptic curve discrete logarithms in 26 days on a fault-tolerant trapped-ion quantum computer with 20,000 qubits (ePrint 2026/1916)",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Paper (preprint)",
+   "desc": [
+    "Fourteen IonQ researchers compiled Shor's algorithm for the 256-bit elliptic-curve discrete logarithm on secp256k1 down to physical operations on IonQ's proposed \"Walking Cat\" trapped-ion architecture. Their logical circuit uses about 1,450 logical qubits and 40 million Toffoli gates, with a rigorous lower bound on its success probability; fully compiled, they estimate a machine with 19,397 physical qubits would solve one instance in about 25.7 days with an estimated 63% success probability. IonQ calls it the first fully compiled, end-to-end blueprint of its kind. It is a company preprint about hardware IonQ has not built. A PostQuantum.com review notes that its two-qubit error rate rests on a measurement between two ions, that the estimate is sensitive to slightly worse error rates or slower cycles (a cycle twice as slow means about 51 days), and that IonQ's current commercial system is 100-qubit class.",
+    "Like the Oratomic result, this lowers the qubit count but on a slow-clock machine: a month-long computation cannot race a live transaction, so it only threatens keys that sit public and funded for weeks. On Solana that describes nearly every funded wallet, validator identity and program or mint authority, because the address is the Ed25519 public key. The paper targets secp256k1; Solana's Curve25519 is a 256-bit curve of comparable quantum cost, so the order of magnitude carries over. Nothing here is a demonstration or an attack."
+   ],
+   "author": "Thomas Häner, Felix Tripier, Jacob Young, Michael Naehrig, Andrii Maksymov, Safwan Alam, Dmitri Maslov, Matthew Parrott, Yvette de Sereville, Jordan Sullivan, Mark Webster, Nicolas Delfosse, John Gamble, Martin Roetteler (IonQ)",
+   "proposed": "2026-09-08",
+   "updated": "2026-09-10",
+   "algorithms": [
+    "Shor's algorithm (ECDLP-256, secp256k1)"
+   ],
+   "kind": "Threat research",
+   "layer": "cross_layer",
+   "mechanism": "Resource estimate (no protocol change)",
+   "migration": "Not applicable: research on the threat, not a migration.",
+   "links": [
+    {
+     "label": "Paper (IACR ePrint 2026/1916)",
+     "type": "paper",
+     "url": "https://eprint.iacr.org/2026/1916"
+    },
+    {
+     "label": "IonQ blog post",
+     "type": "blog",
+     "url": "https://ionq.com/blog/the-first-full-stack-blueprint-for-breaking-256-bit-elliptic-curve-signatures"
+    },
+    {
+     "label": "PostQuantum.com review of the assumptions",
+     "type": "news",
+     "url": "https://postquantum.com/quantum-research/ionq-secp256k1-resource-estimate/"
+    },
+    {
+     "label": "The Quantum Insider coverage (2026-09-08)",
+     "type": "news",
+     "url": "https://thequantuminsider.com/2026/09/08/ionq-estimates-20000-qubit-machine-could-break-bitcoin-secp256k1-26-days/"
+    },
+    {
+     "label": "Superconducting estimate (Google)",
+     "type": "self",
+     "url": "#q-research-google-ecdlp-256-resource-estimate"
+    },
+    {
+     "label": "Neutral-atom estimate (Oratomic)",
+     "type": "self",
+     "url": "#q-research-oratomic-neutral-atom-shor"
+    },
+    {
+     "label": "Curve25519 quantum cost comparable to secp256k1 (Halborn)",
+     "type": "self",
+     "url": "#q-research-halborn-elliptic-curve-exposure-advisory"
+    }
+   ]
+  },
+  {
+   "id": "research-google-ecdlp-256-resource-estimate",
+   "name": "Google Quantum AI — ECDLP-256 resource estimate",
+   "aka": "Securing Elliptic Curve Cryptocurrencies against Quantum Vulnerabilities (arXiv 2603.28846)",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Paper (PRX Quantum)",
+   "desc": [
+    "A Google Quantum AI whitepaper, co-written with Justin Drake (Ethereum Foundation) and Dan Boneh (Stanford), estimates that Shor's algorithm can solve the 256-bit elliptic-curve discrete logarithm problem with fewer than 1,200 logical qubits and 90 million Toffoli gates, or fewer than 1,450 logical qubits and 70 million Toffoli gates. On a superconducting machine with a 0.1% physical error rate, the authors say this runs in minutes on fewer than 500,000 physical qubits; Google's blog calls it roughly a 20-fold reduction from earlier estimates. Google did not publish the circuits. It released a zero-knowledge proof that they exist instead, and version 2 (April 15) patched a software bug that had allowed an exploit against that proof's soundness. The paper was published in the peer-reviewed journal PRX Quantum on August 21, 2026. No such machine exists today: this is a cost estimate for future hardware, not an attack.",
+    "For Solana, the paper matters more than for most chains. It puts Solana in the category of blockchains where long-term public-key exposure is unavoidable, because every standard account address is the account's Ed25519 public key, and it notes that standard keypair accounts have no key rotation. The circuits target secp256k1, but the paper applies its numbers to \"similar\" 256-bit curves, so Solana's Ed25519 sits in the same cost class. Its \"on-spend\" race (cracking a key in the ~9 minutes before a transaction settles) is mostly irrelevant to Solana, whose ~400 ms settlement is far faster; the real Solana risk is \"at-rest\" attacks on balances already sitting at known public keys. The paper does not say when such a machine will exist."
+   ],
+   "author": "Ryan Babbush, Adam Zalcman, Craig Gidney, Michael Broughton, Tanuj Khattar, Hartmut Neven, Thiago Bergamaschi, Justin Drake, Dan Boneh",
+   "proposed": "2026-03-30",
+   "updated": "2026-08-21",
+   "algorithms": [
+    "Shor's algorithm (ECDLP-256)"
+   ],
+   "kind": "Threat research",
+   "layer": "cross_layer",
+   "mechanism": "Resource estimate (no protocol change)",
+   "migration": "Not applicable: research on the threat, not a migration.",
+   "links": [
+    {
+     "label": "Paper (arXiv 2603.28846)",
+     "type": "paper",
+     "url": "https://arxiv.org/abs/2603.28846"
+    },
+    {
+     "label": "PRX Quantum publication (DOI 10.1103/j3xf-bw18)",
+     "type": "paper",
+     "url": "https://doi.org/10.1103/j3xf-bw18"
+    },
+    {
+     "label": "Google Research blog post (2026-03-31)",
+     "type": "blog",
+     "url": "https://research.google/blog/safeguarding-cryptocurrency-by-disclosing-quantum-vulnerabilities-responsibly/"
+    },
+    {
+     "label": "NIST pqc-forum discussion (April 2026)",
+     "type": "forum",
+     "url": "https://groups.google.com/a/list.nist.gov/g/pqc-forum/c/TgSNl7deK8g"
+    },
+    {
+     "label": "Neutral-atom estimate published the same week",
+     "type": "self",
+     "url": "#q-research-oratomic-neutral-atom-shor"
+    },
+    {
+     "label": "Earlier RSA-2048 estimate by co-author Gidney",
+     "type": "self",
+     "url": "#q-research-gidney-rsa-2048-million-qubits"
+    },
+    {
+     "label": "IonQ trapped-ion estimate for the same problem",
+     "type": "self",
+     "url": "#q-research-ionq-trapped-ion-ecdlp-estimate"
+    }
+   ]
+  },
+  {
+   "id": "research-anthropic-hawk-attack",
+   "name": "Anthropic — Claude-assisted attack on the HAWK signature scheme",
+   "aka": "Discovering cryptographic weaknesses with Claude; HAWK withdrawn from NIST's additional-signatures round",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Paper; scheme withdrawn",
+   "desc": [
+    "On July 28, 2026 Anthropic reported that one of its researchers, working with Claude Mythos Preview, found an improved key-recovery attack on HAWK, a lattice-based post-quantum signature scheme that was a third-round candidate in NIST's call for additional signatures. The attack exploits a previously unexploited symmetry (a nontrivial automorphism) in HAWK's lattice and roughly halves its effective key strength; the pqc-forum announcement puts HAWK-512's estimated key-recovery cost at 2^108, down from 2^150, and says the result does not affect Falcon, ML-DSA or other lattice-based schemes. The same post reported a 200–800x faster attack on round-reduced (not full) AES. Anthropic said neither result affects production systems. The HAWK team withdrew the scheme from NIST's process on July 29, 2026, and its website now says HAWK \"is insecure and should not be used.\"",
+    "Solana never used or proposed HAWK, so nothing on Solana changes. The episode is context for December's headlines: it showed that frontier AI models can find genuine mathematical weaknesses in young post-quantum candidates, which is why reviewers keep urging hybrid and swappable designs. It also shows the system working as intended: a candidate was broken during standardization, before anyone deployed it. Per the attack's authors, Falcon (the lattice scheme most discussed for Solana) is not affected."
+   ],
+   "author": "Anthropic (with Claude Mythos Preview)",
+   "proposed": "2026-07-28",
+   "updated": "2026-07-29",
+   "algorithms": [
+    "HAWK (lattice isomorphism problem)"
+   ],
+   "kind": "Lattice (HAWK)",
+   "layer": "cross_layer",
+   "mechanism": "Cryptanalysis paper (no protocol change)",
+   "migration": "Not applicable: research on the threat, not a migration.",
+   "links": [
+    {
+     "label": "Anthropic: Discovering cryptographic weaknesses with Claude",
+     "type": "blog",
+     "url": "https://www.anthropic.com/research/discovering-cryptographic-weaknesses"
+    },
+    {
+     "label": "NIST pqc-forum announcement (2026-07-28)",
+     "type": "forum",
+     "url": "https://groups.google.com/a/list.nist.gov/g/pqc-forum/c/2r2u6SbHun4/m/8FMLXbpdCQAJ"
+    },
+    {
+     "label": "HAWK project site (withdrawal notice)",
+     "type": "other",
+     "url": "https://hawk-sign.info/"
+    },
+    {
+     "label": "NIST round 3 additional signatures",
+     "type": "other",
+     "url": "https://csrc.nist.gov/Projects/pqc-dig-sig/round-3-additional-signatures"
+    },
+    {
+     "label": "Anthropic's later lattice papers",
+     "type": "self",
+     "url": "#q-research-anthropic-lattice-papers"
+    }
+   ]
+  },
+  {
+   "id": "research-project-eleven-2026-report",
+   "name": "Project Eleven — The Quantum Threat to Blockchains 2026",
+   "aka": "Q-Day baseline 2033, optimistic 2030, pessimistic 2042",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Industry report",
+   "desc": [
+    "Project Eleven, a startup selling post-quantum security for blockchains, published a report modelling when a cryptographically relevant quantum computer arrives (\"Q-Day\"). Its baseline is 2033, with 2030 as the optimistic case and 2042 as the pessimistic one, and it assumes only modest year-over-year hardware improvement. BeInCrypto's summary of the report says about 65% of ether and 100% of SOL sit in quantum-vulnerable addresses, quoting the report that \"Solana exposes an X-only public key for addresses, rendering all Solana quantum vulnerable.\" A review by Marin Ivezic (who disclosed that Project Eleven asked him to review it before publication) calls it a transparent scenario model rather than a bottom-up estimate: its demand side is anchored to RSA-2048 rather than 256-bit curves, and it inflates error-correction code distance relative to published estimates, so the specific years deserve limited weight. Project Eleven has a commercial interest in the threat being taken seriously.",
+    "The core Solana point is correct and structural: a standard Solana address is the account's 32-byte Ed25519 public key, so unlike an unspent, unrevealed Bitcoin address there is nothing hiding the key from a future quantum attacker. \"X-only\" is Bitcoin Taproot terminology and does not describe Ed25519's encoding, but the conclusion is the same. \"100%\" is a ceiling: program-derived addresses have no private key at all, though the authorities that control programs, mints and multisigs are ordinary Ed25519 keys. The report is a timeline model, not evidence that any Solana key can be broken today."
+   ],
+   "author": "Project Eleven",
+   "proposed": "2026-05-06",
+   "updated": "2026-05-06",
+   "algorithms": [
+    "Shor's algorithm (ECDLP-256, RSA-2048)"
+   ],
+   "kind": "Threat research",
+   "layer": "cross_layer",
+   "mechanism": "Risk report and Q-Day timeline model (no protocol change)",
+   "migration": "Not applicable: research on the threat, not a migration.",
+   "links": [
+    {
+     "label": "Project Eleven report post",
+     "type": "blog",
+     "url": "https://blog.projecteleven.com/posts/the-quantum-threat-to-blockchains---2026-report"
+    },
+    {
+     "label": "Press release (PR Newswire)",
+     "type": "news",
+     "url": "https://www.prnewswire.com/apac/news-releases/project-eleven-publishes-quantum-report-with-q-day-baseline-scenario-in-2033-302764250.html"
+    },
+    {
+     "label": "BeInCrypto: Ethereum and Solana exposure figures",
+     "type": "news",
+     "url": "https://beincrypto.com/ethereum-solana-quantum-threat/"
+    },
+    {
+     "label": "Independent review (PostQuantum.com, Marin Ivezic)",
+     "type": "news",
+     "url": "https://postquantum.com/industry-news/project-eleven-quantum-threat-blockchains-2026/"
+    },
+    {
+     "label": "The Block coverage",
+     "type": "news",
+     "url": "https://www.theblock.co/news/ecosystems/2026-05-06-project-eleven-warns-quantum-moment-all-at-once-q-day-early-2030-400274"
+    },
+    {
+     "label": "Solana docs: program-derived addresses",
+     "type": "other",
+     "url": "https://solana.com/docs/core/pda"
+    },
+    {
+     "label": "Same company's Q-Day Prize",
+     "type": "self",
+     "url": "#q-research-qday-prize-15-bit-ecc"
+    }
+   ]
+  },
+  {
+   "id": "research-qday-prize-15-bit-ecc",
+   "name": "Q-Day Prize — 15-bit elliptic-curve key broken on quantum hardware",
+   "aka": "Project Eleven awards 1 BTC to Giancarlo Lelli",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Demonstration",
+   "desc": [
+    "Project Eleven awarded its 1 BTC Q-Day Prize to independent researcher Giancarlo Lelli, who used a variant of Shor's algorithm on a publicly accessible, cloud-based quantum computer to recover the private key for a 15-bit elliptic-curve key (a search space of 32,767 values). Project Eleven calls it the largest public quantum attack on elliptic-curve cryptography to date, 512 times larger than the previous 6-bit demonstration by Steve Tippeconnic in September 2025. The submission's code is public. The challenge curves use the same equation family as Bitcoin's secp256k1, but at toy sizes.",
+    "For Solana this is a progress marker, not a threat. A 15-bit key space is roughly 2^240 times smaller than the 256-bit curves behind Ed25519 accounts and Alpenglow's BLS signatures, and Shor's algorithm only scales to real key sizes on fault-tolerant hardware that does not exist yet. Project Eleven's own release frames the remaining gap as an engineering problem rather than a physics one; that is a view about direction, not a timeline. Read it alongside the resource estimates, which say how big a real attacking machine would have to be."
+   ],
+   "author": "Giancarlo Lelli (prize awarded by Project Eleven)",
+   "proposed": "2026-04-24",
+   "updated": "2026-04-24",
+   "algorithms": [
+    "Shor's algorithm (ECDLP, 15-bit toy curve)"
+   ],
+   "kind": "Threat research",
+   "layer": "cross_layer",
+   "mechanism": "Hardware demonstration (no protocol change)",
+   "migration": "Not applicable: research on the threat, not a migration.",
+   "links": [
+    {
+     "label": "Project Eleven blog post",
+     "type": "blog",
+     "url": "https://www.projecteleven.com/blog/project-eleven-awards-1-btc-q-day-prize-for-largest-quantum-attack-on-elliptic-curve-cryptography-to-date"
+    },
+    {
+     "label": "Project Eleven press release (PR Newswire)",
+     "type": "news",
+     "url": "https://www.prnewswire.com/apac/news-releases/project-eleven-awards-1-btc-q-day-prize-for-largest-quantum-attack-on-elliptic-curve-cryptography-to-date-302752630.html"
+    },
+    {
+     "label": "Submission code (GitHub)",
+     "type": "github",
+     "url": "https://github.com/GiancarloLelli/quantum"
+    },
+    {
+     "label": "Decrypt coverage",
+     "type": "news",
+     "url": "https://decrypt.co/365444/bitcoin-q-day-draws-nearer-quantum-researcher-breaks-simplified-key"
+    },
+    {
+     "label": "Resource estimate for a real 256-bit attack",
+     "type": "self",
+     "url": "#q-research-google-ecdlp-256-resource-estimate"
+    }
+   ]
+  },
+  {
+   "id": "research-oratomic-neutral-atom-shor",
+   "name": "Oratomic — Shor's algorithm with ~10,000 atomic qubits",
+   "aka": "Shor's algorithm is possible with as few as 10,000 reconfigurable atomic qubits (arXiv 2603.28627)",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Paper (preprint)",
+   "desc": [
+    "Madelyn Cain and co-authors (first affiliation Oratomic, Pasadena; co-authors include John Preskill and Dolev Bluvstein) argue that high-rate error-correcting codes and a purpose-built neutral-atom architecture could run Shor's algorithm at cryptographic scale with as few as 10,000 reconfigurable atomic qubits. Adding qubits buys parallelism: under the paper's assumptions, discrete logarithms on the 256-bit P-256 curve could take \"just a few days\" on a 26,000-qubit system, and factoring RSA-2048 would take one to two orders of magnitude longer. The authors cite neutral-atom experiments with below-threshold fault-tolerant operations and trapping arrays of more than 6,000 qubits, but say substantial engineering challenges remain. No machine of this kind exists yet.",
+    "For Solana this lowers the qubit count an attacker might need, but on slow hardware. Google's companion paper classifies neutral atoms as \"slow-clock\" machines that could not race a transaction in flight; a days-long attack only threatens keys that stay public and funded for days, which on Solana means essentially every funded account, since the address is the Ed25519 public key. The estimate is for P-256, not Solana's Curve25519, though both are 256-bit curves of similar quantum cost. It is a resource estimate, not a demonstration."
+   ],
+   "author": "Madelyn Cain, Qian Xu, Robbie King, Lewis R. B. Picard, Harry Levine, Manuel Endres, John Preskill, Hsin-Yuan Huang, Dolev Bluvstein (Oratomic / Caltech)",
+   "proposed": "2026-03-30",
+   "updated": "2026-03-30",
+   "algorithms": [
+    "Shor's algorithm (ECDLP P-256, RSA-2048)"
+   ],
+   "kind": "Threat research",
+   "layer": "cross_layer",
+   "mechanism": "Resource estimate (no protocol change)",
+   "migration": "Not applicable: research on the threat, not a migration.",
+   "links": [
+    {
+     "label": "Paper (arXiv 2603.28627)",
+     "type": "paper",
+     "url": "https://arxiv.org/abs/2603.28627"
+    },
+    {
+     "label": "Fast-clock vs slow-clock distinction (Google whitepaper)",
+     "type": "self",
+     "url": "#q-research-google-ecdlp-256-resource-estimate"
+    },
+    {
+     "label": "Curve25519 quantum cost comparable to other 256-bit curves (Halborn)",
+     "type": "self",
+     "url": "#q-research-halborn-elliptic-curve-exposure-advisory"
+    }
+   ]
+  },
+  {
+   "id": "research-eddsa-seed-proof-migration",
+   "name": "Post-Quantum Readiness in EdDSA Chains (seed-knowledge proofs)",
+   "aka": "Baldimtsi, Chalkias, Roy & Sedaghat — IACR ePrint 2025/1368, FC 2026",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Paper (FC 2026)",
+   "desc": [
+    "Foteini Baldimtsi, Kostas Chalkias and Arnab Roy (Mysten Labs) and Mahdi Sedaghat (KU Leuven, Soundness Labs) point out that EdDSA chains such as Sui, Solana and Near have a structural advantage over ECDSA chains: under RFC 8032 the Ed25519 private scalar is derived by hashing a secret seed. A quantum computer can recover the scalar from a public key, but not the seed behind it. Their protocol lets an owner authorize a new post-quantum key, or sign directly, by proving in zero knowledge (with a post-quantum proof system) that they know the seed, without changing the address and even if the public key is already exposed. They formalize the security model and report a proof of concept on the Ligetron zkVM: 6.2 s to prove, 2.3 s to verify, 5.4 MB proofs. A follow-up preprint, ZKPoSP (AmericanFortress, ePrint 2026/1508), extends the idea to hierarchical-deterministic wallets including SLIP-10/Ed25519, with much smaller proofs (about 0.2–0.55 MB depending on the proof system).",
+    "This is the main reason Solana's exposure is more recoverable than \"every address is a public key\" suggests: most wallets hold the seed, so after a quantum break the chain could stop accepting plain Ed25519 signatures and require seed proofs instead, without users moving funds first. It only works for keys that came from a seed the owner still has; as Halborn's December advisory notes, raw keys imported without a seed have no such path yet. It is research, not a Solana protocol feature: adopting it would need a SIMD, a way to verify proofs of hundreds of kilobytes to megabytes on chain, and a decision on when to switch plain Ed25519 signatures off."
+   ],
+   "author": "Foteini Baldimtsi, Kostas Chalkias, Arnab Roy (Mysten Labs); Mahdi Sedaghat (KU Leuven / Soundness Labs)",
+   "proposed": "2025-07-26",
+   "updated": "2026-03-20",
+   "algorithms": [
+    "Post-quantum ZK proof of EdDSA seed knowledge (RFC 8032)"
+   ],
+   "kind": "Hash-based ZK proof (EdDSA seed)",
+   "layer": "accounts",
+   "mechanism": "Proposed migration technique (paper and proof of concept)",
+   "migration": "Not applicable: research on a migration technique that a chain would still have to adopt.",
+   "links": [
+    {
+     "label": "Paper (IACR ePrint 2025/1368)",
+     "type": "paper",
+     "url": "https://eprint.iacr.org/2025/1368"
+    },
+    {
+     "label": "Follow-up: ZKPoSP for HD wallets (ePrint 2026/1508)",
+     "type": "paper",
+     "url": "https://eprint.iacr.org/2026/1508"
+    },
+    {
+     "label": "Coinbase advisory board's discussion of the same idea",
+     "type": "self",
+     "url": "#q-research-coinbase-quantum-board-and-code-red"
+    },
+    {
+     "label": "Halborn: seed-derived vs imported keys",
+     "type": "self",
+     "url": "#q-research-halborn-elliptic-curve-exposure-advisory"
+    }
+   ]
+  },
+  {
+   "id": "research-gidney-rsa-2048-million-qubits",
+   "name": "Gidney — RSA-2048 with under a million noisy qubits",
+   "aka": "How to factor 2048 bit RSA integers with less than a million noisy qubits (arXiv 2505.15917)",
+   "scope": "research",
+   "status": "research",
+   "statusLabel": "Paper (preprint)",
+   "desc": [
+    "Craig Gidney of Google Quantum AI estimates that a 2048-bit RSA number could be factored in under a week by a quantum computer with fewer than one million noisy qubits, down from the 20 million qubits (in eight hours) of his 2019 estimate with Ekerå. He keeps the same hardware assumptions as in 2019 (a square grid with 0.1% gate error and a 1-microsecond surface-code cycle); the saving comes from approximate residue arithmetic, yoked surface codes for idle qubits and magic-state cultivation. It trades a longer runtime for far fewer qubits. It is an estimate; no machine of this size exists.",
+    "Solana does not use RSA, so this paper does not directly touch Solana accounts or consensus. It matters as a trend marker: it showed that error-correction and arithmetic tricks were cutting Shor's-algorithm costs by an order of magnitude. Gidney is also a co-author of Google's 2026 elliptic-curve estimate, which reported a similar-scale reduction for the 256-bit curves that Solana does use."
+   ],
+   "author": "Craig Gidney (Google Quantum AI)",
+   "proposed": "2025-05-21",
+   "updated": "2025-05-21",
+   "algorithms": [
+    "Shor's algorithm (RSA-2048 factoring)"
+   ],
+   "kind": "Threat research",
+   "layer": "cross_layer",
+   "mechanism": "Resource estimate (no protocol change)",
+   "migration": "Not applicable: research on the threat, not a migration.",
+   "links": [
+    {
+     "label": "Paper (arXiv 2505.15917)",
+     "type": "paper",
+     "url": "https://arxiv.org/abs/2505.15917"
+    },
+    {
+     "label": "Follow-up: ECDLP-256 estimate (Google, 2026)",
+     "type": "self",
+     "url": "#q-research-google-ecdlp-256-resource-estimate"
+    }
+   ]
+  }
+ ]
+}

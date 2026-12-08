@@ -239,7 +239,7 @@ jobs:
           # Only what the site serves. The scripts, workflow and README used to
           # be published too, purely because Pages served the repo root.
           mkdir -p _site
-          cp index.html data.json highlights.json CNAME robots.txt sitemap.xml \
+          cp index.html data.json highlights.json quantum.json CNAME robots.txt sitemap.xml \
              og-card-v4.png dfdv-logo.png _site/
           # Cloudflare holds data.json at the edge, and nothing purges it on
           # deploy - so a fresh build could sit behind a stale copy for the

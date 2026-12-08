@@ -313,7 +313,8 @@
                     color: #12100B; background: var(--orange); border-radius: 8px; padding: 2px 8px; margin-left: 8px; }
   /* upgrade cards */
   .uchip { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
-           border-radius: 9px; padding: 3px 9px; white-space: nowrap; flex: none; }
+           border-radius: 9px; padding: 3px 9px; max-width: 100%; flex: 0 1 auto;
+           white-space: normal; overflow-wrap: break-word; line-height: 1.35; }
   .uchip.live    { color: #052E1C; background: var(--mint); }
   .uchip.pending { color: #12100B; background: var(--orange); }
   .uchip.dev     { color: #0B1430; background: var(--peri); }
@@ -508,6 +509,60 @@
   .ushipped-head[aria-expanded="true"] .tp-caret { transform: rotate(90deg); }
   .ushipped-n { color: var(--peri); opacity: .7; letter-spacing: 0; }
   .ushipped-grid { margin-top: 10px; }
+
+  /* quantum readiness — one section, collapsed to a summary until opened */
+  .q-intro { font-size: 13.5px; color: var(--peri); font-weight: 600; line-height: 1.5; max-width: 980px; }
+  .q-intro b { color: var(--ink); }
+  .q-band { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+  @media (max-width: 760px) { .q-band { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .q-tile { border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; background: var(--panel); }
+  .q-tile .k { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+  .q-tile .v { font-size: 22px; font-weight: 700; margin-top: 3px; }
+  .q-tile .s { font-size: 11.5px; color: var(--peri); font-weight: 600; margin-top: 1px; }
+  .q-tile.t-live .v { color: var(--mint); }  .q-tile.t-dev .v { color: var(--orange); }
+  .q-tile.t-res .v { color: #38BDF8; }
+  .q-bar { display: flex; height: 8px; border-radius: 6px; overflow: hidden; margin-top: 12px; background: var(--line); }
+  .q-bar span { display: block; height: 100%; }
+  .q-open { margin-top: 12px; }
+  .q-body[hidden] { display: none; }
+  .q-filters { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 6px 0 12px; }
+  .q-filters .grp { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .q-filters .lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin-right: 3px; }
+  .q-filters button.tgl { padding: 4px 10px; font-size: 12px; }
+  .q-count { font-size: 12px; color: var(--mute); font-weight: 600; margin-left: auto; }
+  .q-list { border-top: 1px solid var(--line); }
+  .q-item { border-bottom: 1px solid var(--line); }
+  .q-item > summary { list-style: none; cursor: pointer; display: grid; align-items: center; gap: 4px 12px;
+                      grid-template-columns: 12px minmax(0, 1fr) auto; padding: 10px 4px; }
+  .q-item > summary::-webkit-details-marker { display: none; }
+  .q-item > summary:hover .q-name { color: var(--ink); }
+  .q-item > summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 6px; }
+  .q-item[open] > summary .tp-caret { transform: rotate(90deg); }
+  .q-item .tp-caret { color: var(--peri); font-size: 10px; }
+  .q-name { font-size: 13.5px; font-weight: 700; color: #DCE4F3; min-width: 0; }
+  .q-track { font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; margin-left: 8px; white-space: nowrap; }
+  .q-track.protocol { color: var(--orange); } .q-track.ecosystem { color: var(--mint); } .q-track.research { color: #38BDF8; }
+  .q-chip { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; border-radius: 9px;
+            padding: 3px 9px; max-width: 260px; text-align: right; white-space: normal; overflow-wrap: break-word; line-height: 1.35; }
+  .q-chip.live { color: #052E1C; background: var(--mint); }
+  .q-chip.dev  { color: #12100B; background: var(--orange); }
+  .q-chip.res  { color: #04222E; background: #38BDF8; }
+  .q-chip.off  { color: var(--peri); background: rgba(143,165,212,0.14); }
+  @media (max-width: 640px) {
+    .q-item > summary { grid-template-columns: 12px minmax(0, 1fr); }
+    .q-chip { grid-column: 2; justify-self: start; text-align: left; max-width: 100%; }
+    .q-count { margin-left: 0; width: 100%; }
+  }
+  .q-detail { padding: 2px 4px 16px 28px; }
+  .q-aka { font-size: 12.5px; color: var(--mute); font-weight: 600; font-style: italic; margin-bottom: 8px; }
+  .q-detail p { font-size: 13px; color: var(--peri); font-weight: 600; line-height: 1.55; margin: 0 0 8px; max-width: 900px; }
+  .q-meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 18px; margin: 10px 0; max-width: 900px; }
+  .q-meta div { font-size: 12.5px; color: #DCE4F3; font-weight: 600; line-height: 1.4; }
+  .q-meta span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+  .q-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .q-links a { font-size: 12px; font-weight: 600; color: var(--peri); border: 1px solid var(--line-2); background: var(--panel);
+               border-radius: 8px; padding: 3px 9px; text-decoration: none; }
+  .q-links a:hover { color: var(--ink); border-color: var(--orange); }
   .tp-cat { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
             background: none; border: 0; cursor: pointer;
             font: 700 10px Syne; letter-spacing: .08em; text-transform: uppercase;
@@ -810,6 +865,13 @@
   <span class="asof">per <a href="https://solana.com/upgrades" target="_blank" rel="noopener">solana.com/upgrades</a> + governance votes · checked Nov 7, 2026</span></div>
 <section class="grid" id="upgradeGrid"></section>
 <div id="upgradeShipped"></div>
+
+<!-- ---------------------------------------------------- quantum readiness -->
+<div class="shead" id="quantum"><h2>Quantum Readiness</h2><span class="rule"></span>
+  <span class="asof" id="qAsOf">hand-curated · sources linked</span></div>
+<section class="grid">
+  <div class="panel" style="grid-column: 1 / -1;" id="qPanel"><div class="q-intro">Loading the quantum tracker…</div></div>
+</section>
 
 <!-- ------------------------------------- trending news | monthly highlights -->
 <div class="duo">
@@ -3866,6 +3928,164 @@ function renderUpgrades() {
   });
 }
 
+
+/* ------------------------------------------------------ quantum readiness */
+/* quantum.json is hand-curated like highlights.json: every entry carries its
+   own sources. The section stays a summary band until the reader opens it, so
+   47 entries do not push everything below it off the page. */
+const Q_OPEN = 'sos.quantumOpen';
+const Q_GROUP = {
+  activated: 'live', live: 'live', implemented: 'live',
+  accepted: 'dev', review: 'dev', draft: 'dev', prototype: 'dev', idea: 'dev',
+  research: 'res', discussion: 'res',
+  stagnant: 'off', withdrawn: 'off',
+};
+const Q_GROUP_LABEL = { live: 'Live today', dev: 'In development', res: 'Research & discussion', off: 'Shelved' };
+const Q_GROUP_COLOR = { live: 'var(--mint)', dev: 'var(--orange)', res: '#38BDF8', off: 'rgba(143,165,212,0.35)' };
+const Q_TRACK_LABEL = { protocol: 'Solana protocol', ecosystem: 'Built on Solana', research: 'Threat research' };
+const Q_LAYER_LABEL = { accounts: 'Accounts', transactions: 'Transactions', programs: 'Programs',
+                        networking: 'Networking', consensus: 'Consensus', cross_layer: 'Cross-layer' };
+const qState = { data: null, track: 'all', group: 'all', open: false };
+const qEsc = v => String(v ?? '').replace(/[&<>"']/g, c =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const qDate = d => {
+  if (!d) return '—';
+  const t = new Date(d + 'T00:00:00Z');
+  return isNaN(t) ? qEsc(d) : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+};
+
+function qItem(q) {
+  const g = Q_GROUP[q.status] || 'res';
+  const meta = [
+    ['Who', q.author], ['Kind', q.kind], ['Layer', Q_LAYER_LABEL[q.layer] || q.layer],
+    ['Algorithms', (q.algorithms || []).join(', ')], ['How it ships', q.mechanism],
+    ['First seen', qDate(q.proposed)], ['Last update', qDate(q.updated)],
+    ['What holders must do', q.migration],
+  ].filter(([, v]) => v && v !== '—' || v === '—');
+  const links = (q.links || []).map(l => {
+    const self = l.url.startsWith('#q-');
+    return `<a href="${qEsc(l.url)}"${self ? ' data-qjump="' + qEsc(l.url.slice(3)) + '"' : ' target="_blank" rel="noopener"'}>${qEsc(l.label)}${self ? '' : ' ↗'}</a>`;
+  }).join('');
+  return `
+    <details class="q-item" id="q-${qEsc(q.id)}">
+      <summary>
+        <span class="tp-caret">&#9656;</span>
+        <span class="q-name">${qEsc(q.name)}<span class="q-track ${q.scope}">${Q_TRACK_LABEL[q.scope] || ''}</span></span>
+        <span class="q-chip ${g}">${qEsc(q.statusLabel || q.status)}</span>
+      </summary>
+      <div class="q-detail">
+        ${q.aka ? `<div class="q-aka">${qEsc(q.aka)}</div>` : ''}
+        ${(q.desc || []).map(p => `<p>${qEsc(p)}</p>`).join('')}
+        <div class="q-meta">${meta.map(([k, v]) => `<div><span>${k}</span>${qEsc(v)}</div>`).join('')}</div>
+        <div class="q-links">${links}</div>
+      </div>
+    </details>`;
+}
+
+function renderQuantum() {
+  const panel = $('qPanel');
+  if (!panel) return;
+  const d = qState.data;
+  if (!d || !Array.isArray(d.items)) {
+    panel.innerHTML = '<div class="q-intro">The quantum tracker could not be loaded. Try refreshing the page.</div>';
+    return;
+  }
+  const items = d.items;
+  const by = k => items.filter(q => (Q_GROUP[q.status] || 'res') === k).length;
+  const solana = items.filter(q => q.scope !== 'research');
+  const n = { live: by('live'), dev: by('dev'), res: by('res'), off: by('off') };
+  if (d.checked) $('qAsOf').textContent = `hand-curated · sources linked · checked ${qDate(d.checked)}`;
+
+  const tracks = [['all', 'All'], ...Object.entries(Q_TRACK_LABEL)];
+  const groups = [['all', 'All'], ...Object.entries(Q_GROUP_LABEL)];
+  const shown = items.filter(q =>
+    (qState.track === 'all' || q.scope === qState.track) &&
+    (qState.group === 'all' || (Q_GROUP[q.status] || 'res') === qState.group));
+  const btn = (kind, [v, label]) =>
+    `<button type="button" class="tgl" data-q${kind}="${v}" aria-pressed="${qState[kind] === v}">${label}</button>`;
+
+  panel.innerHTML = `
+    <div class="q-intro">No quantum computer can break Solana's Ed25519 keys today, and published estimates put one
+      years away. This tracks the work to be ready first: <b>changes to Solana itself</b>,
+      <b>projects building post-quantum tools on Solana</b>, and <b>the research</b> that sets the timeline.</div>
+    <div class="q-band">
+      <div class="q-tile"><div class="k">Tracked</div><div class="v">${items.length}</div>
+        <div class="s">${solana.filter(q => q.scope === 'protocol').length} protocol · ${solana.filter(q => q.scope === 'ecosystem').length} ecosystem · ${items.length - solana.length} research</div></div>
+      <div class="q-tile t-live"><div class="k">Live today</div><div class="v">${n.live}</div>
+        <div class="s">activated, deployed or merged</div></div>
+      <div class="q-tile t-dev"><div class="k">In development</div><div class="v">${n.dev}</div>
+        <div class="s">drafts, prototypes and open proposals</div></div>
+      <div class="q-tile t-res"><div class="k">Research</div><div class="v">${n.res}</div>
+        <div class="s">papers, roadmaps and discussion${n.off ? ` · ${n.off} shelved` : ''}</div></div>
+    </div>
+    <div class="q-bar" role="img" aria-label="${Object.keys(n).map(k => `${Q_GROUP_LABEL[k]} ${n[k]}`).join(', ')}">
+      ${Object.keys(n).map(k => n[k] ? `<span style="width:${(100 * n[k] / items.length).toFixed(2)}%;background:${Q_GROUP_COLOR[k]}" title="${Q_GROUP_LABEL[k]}: ${n[k]}"></span>` : '').join('')}
+    </div>
+    <div class="q-open">
+      <button type="button" class="ushipped-head" aria-expanded="${qState.open}" aria-controls="qBody">
+        <span class="tp-caret">&#9656;</span>
+        ${qState.open ? 'Hide the tracker' : 'Explore the tracker'}
+        <span class="ushipped-n">${items.length}</span>
+      </button>
+    </div>
+    <div class="q-body" id="qBody"${qState.open ? '' : ' hidden'}>
+      <div class="q-filters">
+        <div class="grp"><span class="lbl">Track</span>${tracks.map(t => btn('track', t)).join('')}</div>
+        <div class="grp"><span class="lbl">Status</span>${groups.map(g => btn('group', g)).join('')}</div>
+        <span class="q-count">${shown.length} of ${items.length} shown</span>
+      </div>
+      <div class="q-list">${shown.map(qItem).join('') || '<div class="q-intro" style="padding:14px 4px">Nothing matches these filters.</div>'}</div>
+    </div>`;
+}
+
+function qJump(id) {
+  qState.open = true; qState.track = 'all'; qState.group = 'all';
+  try { localStorage.setItem(Q_OPEN, 'true'); } catch { /* private mode */ }
+  renderQuantum();
+  const el = document.getElementById('q-' + id);
+  if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+}
+
+function wireQuantum() {
+  const panel = $('qPanel');
+  if (!panel || panel.dataset.wired) return;
+  panel.dataset.wired = '1';
+  panel.addEventListener('click', e => {
+    const head = e.target.closest('.ushipped-head');
+    if (head) {
+      qState.open = !qState.open;
+      try { localStorage.setItem(Q_OPEN, JSON.stringify(qState.open)); } catch { /* private mode */ }
+      renderQuantum();
+      return;
+    }
+    const t = e.target.closest('[data-qtrack],[data-qgroup]');
+    if (t) {
+      if (t.dataset.qtrack) qState.track = t.dataset.qtrack;
+      if (t.dataset.qgroup) qState.group = t.dataset.qgroup;
+      renderQuantum();
+      return;
+    }
+    const j = e.target.closest('[data-qjump]');
+    if (j) { e.preventDefault(); qJump(j.dataset.qjump); }
+  });
+}
+
+async function loadQuantum() {
+  try { qState.open = JSON.parse(localStorage.getItem(Q_OPEN) || 'false'); } catch { /* private mode */ }
+  wireQuantum();
+  try {
+    const r = await fetch('quantum.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`quantum.json HTTP ${r.status}`);
+    qState.data = await r.json();
+  } catch (e) {
+    console.warn('quantum.json load failed', e);
+  }
+  renderQuantum();
+  // A shared link to one entry (#q-simd-0385) opens the tracker on it.
+  const m = location.hash.match(/^#q-(.+)$/);
+  if (m && qState.data) qJump(decodeURIComponent(m[1]));
+}
+
 /* ------------------------------------------------------------- marquee */
 const DFDV_PROMO = { s: 'DFDV', t: 'DFDV = The Best Way To Get Levered SOL Exposure',
                      u: 'https://defidevcorp.beehiiv.com/p/the-sol-boost' };
@@ -4287,7 +4507,7 @@ async function loadHighlights() {
 (async function boot() {
   renderUptime();
   renderUpgrades();
-  await Promise.all([loadData(), loadNetwork(), loadSupply(), loadHighlights()]);
+  await Promise.all([loadData(), loadNetwork(), loadSupply(), loadHighlights(), loadQuantum()]);
   await extendPriceSeries();
   tickSpotPrice();
   // After loadData, so state.dfdv exists and the button is no longer hidden.
