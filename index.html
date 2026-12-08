@@ -863,7 +863,7 @@
     <div class="spark"><canvas id="tpsChart" role="img" aria-label="Transactions per second, last 12 hours"></canvas></div>
     <div class="legend">
       <span class="leg"><span class="sw" style="background:var(--orange)"></span>Total TPS</span>
-      <span class="leg"><span class="sw" style="background:var(--mint)"></span>Non-vote TPS</span>
+      <span class="leg" id="tpsLegNv"><span class="sw" style="background:var(--mint)"></span>Non-vote TPS</span>
     </div>
   </div>
 
@@ -3227,21 +3227,33 @@ async function loadNetwork() {
     // Samples arrive newest-first; oldest-first reads better on a time axis.
     const samples = (perf || []).slice().reverse();
     const nowMs = Date.now();
-    const newest = samples.length ? samples[samples.length - 1].slot : 0;
 
     const total = [], nonVote = [];
-    let sum = 0, peak = 0;
-    for (const s of samples) {
+    let sum = 0, peak = 0, same = 0;
+    // Each sample covers samplePeriodSecs back-to-back, so a sample's age is
+    // the summed periods of the ones after it. Projecting each one's slot gap
+    // at its own slot rate (the old way) let neighbours swap order once slot
+    // times started varying, and the line folded back on itself.
+    const ages = new Array(samples.length);
+    for (let i = samples.length - 1, age = 0; i >= 0; i--) {
+      ages[i] = age;
+      age += samples[i].samplePeriodSecs || 60;
+    }
+    samples.forEach((s, i) => {
       const secs = s.samplePeriodSecs || 60;
       const t = s.numTransactions / secs, nv = s.numNonVoteTransactions / secs;
-      // Timestamp each sample by walking back from now using its own slot rate.
-      const ageSecs = ((newest - s.slot) / Math.max(s.numSlots, 1)) * secs;
-      const x = nowMs - ageSecs * 1000;
+      const x = nowMs - ages[i] * 1000;
       total.push({ x, y: t }); nonVote.push({ x, y: nv });
+      if (s.numNonVoteTransactions === s.numTransactions) same++;
       sum += t; peak = Math.max(peak, t);
-    }
+    });
+    // Votes moved off-chain, so most samples now report non-vote == total and
+    // the second line just hides under the first. Drop it while that holds.
+    const nvHidden = samples.length > 0 && same / samples.length >= 0.8;
     tpsChart.data.datasets[0].data = total;
     tpsChart.data.datasets[1].data = nonVote;
+    tpsChart.data.datasets[1].hidden = nvHidden;
+    $('tpsLegNv').style.display = nvHidden ? 'none' : '';
     tpsChart.update();
 
     const latest = samples[samples.length - 1];
