@@ -624,6 +624,22 @@
   /* quantum readiness — one section, collapsed to a summary until opened */
   .q-intro { font-size: 13.5px; color: var(--peri); font-weight: 600; line-height: 1.5; max-width: 980px; }
   .q-intro b { color: var(--ink); font-weight: 700; }
+  /* Countdown to the standards deadline, with two later milestones beside it */
+  .q-clock { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 14px; }
+  @media (max-width: 900px) { .q-clock { grid-template-columns: 1fr 1fr; } .q-clock .qc-main { grid-column: 1 / -1; } }
+  .qc { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: rgba(3, 8, 21, 0.35);
+        text-align: left; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+  .qc:hover { border-color: rgba(249, 115, 22, 0.55); }
+  .qc .k { font: 700 10.5px Syne; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+  .qc .t { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .qc .t > span { white-space: nowrap; }
+  .qc .t b { font: 700 22px Syne; color: var(--ink); }
+  .qc .t u { text-decoration: none; font: 600 10px Syne; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin-left: 3px; }
+  .qc-main { border-color: rgba(249, 115, 22, 0.45); background: linear-gradient(135deg, rgba(249,115,22,0.10), rgba(3,8,21,0.35) 60%); }
+  .qc-main .t { flex-wrap: nowrap; }
+  @media (max-width: 560px) { .qc-main .t { flex-wrap: wrap; row-gap: 2px; } }
+  .qc-main .t b { font-size: clamp(20px, 2.1vw, 30px); color: var(--orange); }
+  .qc .s { font-size: 12px; color: var(--peri); margin-top: 6px; line-height: 1.4; }
   .q-band { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
   @media (max-width: 760px) { .q-band { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .q-tile { border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; background: var(--panel); }
@@ -4202,6 +4218,31 @@ const Q_GROUP_COLOR = { live: 'var(--mint)', dev: 'var(--orange)', res: '#38BDF8
 const Q_TRACK_LABEL = { protocol: 'Solana protocol', ecosystem: 'Built on Solana', research: 'Threat research' };
 const Q_LAYER_LABEL = { accounts: 'Accounts', transactions: 'Transactions', programs: 'Programs',
                         networking: 'Networking', consensus: 'Consensus', cross_layer: 'Cross-layer' };
+/* Dates the tracker already cites. NIST IR 8547: EdDSA (Solana's Ed25519) is
+   deprecated after 2030 and disallowed after 2035. Project Eleven's 2026 report
+   puts its Q-Day baseline in 2033 (a year, so the clock runs to its start). */
+const Q_CLOCKS = [
+  { k: 'NIST deprecates Ed25519 in', at: '2031-01-01T00:00:00Z', jump: 'research-nist-pqc-standards',
+    s: 'Solana&rsquo;s signature scheme is deprecated under NIST IR 8547 after 2030.' },
+  { k: 'Q-Day baseline estimate', at: '2033-01-01T00:00:00Z', jump: 'research-project-eleven-2026-report',
+    s: 'Project Eleven, 2033 (range 2030&ndash;2042). An estimate, not a date.' },
+  { k: 'NIST disallows Ed25519 in', at: '2036-01-01T00:00:00Z', jump: 'research-nist-pqc-standards',
+    s: 'No longer allowed under NIST standards after 2035.' },
+];
+function tickQClocks() {
+  if (document.hidden) return;
+  const now = Date.now(), pad = n => String(n).padStart(2, '0');
+  for (const el of document.querySelectorAll('[data-qclock]')) {
+    let ms = Math.max(0, Date.parse(el.dataset.qclock) - now);
+    const d = Math.floor(ms / 86400000); ms -= d * 86400000;
+    const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
+    const unit = (v, u) => `<span><b>${v}</b><u>${u}</u></span>`;
+    el.innerHTML = el.hasAttribute('data-coarse')
+      ? unit(Math.floor(d / 365.2425), 'yrs') + unit(Math.floor(d % 365.2425), 'days')
+      : unit(d.toLocaleString('en-US'), 'days') + unit(pad(h), 'hrs') + unit(pad(m), 'min') + unit(pad(sec), 'sec');
+  }
+}
+setInterval(tickQClocks, 1000);
 const Q_PREVIEW = 7;   // rows shown before "Show all"
 const qState = { data: null, track: 'all', group: 'all', open: true, all: false };
 const qEsc = v => String(v ?? '').replace(/[&<>"']/g, c =>
@@ -4263,9 +4304,14 @@ function renderQuantum() {
     `<button type="button" class="tgl" data-q${kind}="${v}" aria-pressed="${qState[kind] === v}">${label}</button>`;
 
   panel.innerHTML = `
-    <div class="q-intro">No quantum computer can break Solana's Ed25519 keys today, and published estimates put one
-      years away. This tracks the work to be ready first: <b>changes to Solana itself</b>,
+    <div class="q-intro">No quantum computer can break Solana's Ed25519 keys today, and published estimates put that
+      several years away. This tracks the work to be ready first: <b>changes to Solana itself</b>,
       <b>projects building post-quantum tools on Solana</b>, and <b>the research</b> that sets the timeline.</div>
+    <div class="q-clock">${Q_CLOCKS.map((c, i) => `
+      <button type="button" class="qc${i ? '' : ' qc-main'}" data-qjump="${c.jump}" title="Open the source entry">
+        <div class="k">${c.k}</div><div class="t" data-qclock="${c.at}"${i ? ' data-coarse' : ''}></div>
+        <div class="s">${c.s}</div></button>`).join('')}
+    </div>
     <div class="q-band">
       <div class="q-tile"><div class="k">Tracked</div><div class="v">${items.length}</div>
         <div class="s">${solana.filter(q => q.scope === 'protocol').length} protocol · ${solana.filter(q => q.scope === 'ecosystem').length} ecosystem · ${items.length - solana.length} research</div></div>
@@ -4297,6 +4343,7 @@ function renderQuantum() {
       ${shown.length > Q_PREVIEW ? `<button type="button" class="q-more" data-qmore>${
         qState.all ? 'Show fewer ▴' : `Show all ${shown.length} ▾`}</button>` : ''}
     </div>`;
+  tickQClocks();
 }
 
 function qJump(id) {
