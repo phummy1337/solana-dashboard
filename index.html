@@ -1727,7 +1727,12 @@ function trendCutoff(range, key, earliest) {
 
 /* Which cards are on screen. Everything else stays one click away in the
    picker rather than being rendered sixteen-at-once into a wall nobody reads. */
-const TREND_DEFAULT = ['rev', 'app_revenue', 'ytd_transactions', 'ytd_dex_volume'];
+// Eight by default (also the cap), one or two from each group.
+const TREND_DEFAULT = ['rev', 'app_revenue', 'ytd_transactions', 'active_addresses',
+                       'ytd_dex_volume', 'perps_volume', 'stablecoin_supply', 'tokeq_supply_chain'];
+// The four-card default before Dec 2026. A saved selection equal to it was never
+// a choice, so it gets the new default rather than pinning those four.
+const TREND_DEFAULT_OLD = ['rev', 'app_revenue', 'ytd_transactions', 'ytd_dex_volume'];
 /* One order for the picker and the grid alike, so a card sits where its name
    sits in the list rather than where it happens to be declared. */
 const TRENDS_AZ = [...TRENDS].sort((a, b) => a.title.localeCompare(b.title));
@@ -1749,7 +1754,8 @@ function pickedTrends() {
   if (!trendPicked) {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(TREND_STORE) || 'null'); } catch { /* private mode */ }
-    const valid = Array.isArray(saved) ? saved.filter(k => TRENDS.some(t => t.key === k)) : [];
+    let valid = Array.isArray(saved) ? saved.filter(k => TRENDS.some(t => t.key === k)) : [];
+    if (valid.length === TREND_DEFAULT_OLD.length && TREND_DEFAULT_OLD.every(k => valid.includes(k))) valid = [];
     // A selection saved before the cap existed could be longer than it.
     trendPicked = (valid.length ? valid : [...TREND_DEFAULT]).slice(0, TREND_MAX);
   }
@@ -1767,7 +1773,7 @@ function setPicked(keys) {
    dashboard and becomes a scroll — the cards below the fold are no longer
    compared with anything, they are just queued. The cap is a display limit,
    not a limit on what is tracked: everything stays in the picker. */
-const TREND_MAX = 10;
+const TREND_MAX = 8;
 const TREND_OPEN = 'sos.trendOpen';
 function trendOpen() {
   try { return JSON.parse(localStorage.getItem(TREND_OPEN) || '{}') || {}; }
