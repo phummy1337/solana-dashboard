@@ -614,6 +614,9 @@
   .ushipped-head[aria-expanded="true"] .tp-caret { transform: rotate(90deg); }
   .ushipped-n { color: var(--peri); opacity: .7; letter-spacing: 0; }
   .ushipped-grid { margin-top: 10px; }
+  /* .grid sets display:grid, which beats the browser's own [hidden] rule, so the
+     collapsed list was only collapsed in name. */
+  .ushipped-grid[hidden] { display: none; }
 
   /* quantum readiness — one section, collapsed to a summary until opened */
   .q-intro { font-size: 13.5px; color: var(--peri); font-weight: 600; line-height: 1.5; max-width: 980px; }
