@@ -23,6 +23,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+import datafile  # reads data.json + compare.json, either format
+
 try:
     import certifi
     _SSL_CTX = ssl.create_default_context(cafile=certifi.where())
@@ -163,7 +165,7 @@ def wrap(s: str, f: ImageFont.FreeTypeFont, maxw: float, scale: int = 1) -> list
 
 
 def main() -> int:
-    data = json.loads((HERE / "data.json").read_text())
+    data = datafile.load(HERE / "data.json")
     cmp_ = data.get("compare", {})
     grid = data.get("monthly_returns", {}).get("grid", {})
 

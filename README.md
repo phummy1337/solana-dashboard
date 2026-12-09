@@ -39,6 +39,14 @@ rows in every visitor's browser.
 
 Live chain data needs no key, so it stays client-side and updates in real time.
 
+The build writes two files (format 2, see `datafile.py`): `data.json`, which
+the page needs for its first paint (~75 KB gzipped), and `compare.json`, the
+cross-chain history behind the trend cards (~1.1 MB gzipped), which the page
+fetches afterwards. Dated series are stored columnar — a start date plus one
+value per day — instead of one `{d, v}` object per point. Read and write them
+through `datafile.load()` / `datafile.dump()`: they accept the older
+single-file format too, and hand back the `{d, v}` lists either way.
+
 ## Running locally
 
 ```bash

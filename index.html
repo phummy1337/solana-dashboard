@@ -3017,11 +3017,59 @@ function makeTrendCard(t) {
 }
 
 /* ------------------------------------------------------- pre-aggregated data */
+/* data.json format 2 (datafile.py): a dated series is {s: first day, v: [one
+   value per day]}, null where the series has no point. Expanded back into the
+   [{d, v}] lists everything below was written against, so the charts get
+   exactly what a format-1 file gave them. A list passes through untouched. */
+const _dayIso = new Map();
+function unpackSeries(x) {
+  if (!x || Array.isArray(x) || typeof x.s !== 'string' || !Array.isArray(x.v)) return x;
+  const t0 = Date.parse(x.s + 'T00:00:00Z'), vs = x.v, out = [];
+  for (let i = 0; i < vs.length; i++) {
+    const v = vs[i];
+    if (v === null) continue;
+    const t = t0 + i * 86400000;
+    let d = _dayIso.get(t);
+    if (d === undefined) { d = new Date(t).toISOString().slice(0, 10); _dayIso.set(t, d); }
+    out.push({ d, v });
+  }
+  return out;
+}
+function unpackBlock(obj) {
+  if (obj && typeof obj === 'object') for (const k of Object.keys(obj)) obj[k] = unpackSeries(obj[k]);
+  return obj;
+}
+function unpackCompare(cmp) {
+  if (cmp && typeof cmp === 'object') for (const k of Object.keys(cmp)) unpackBlock(cmp[k]);
+  return cmp || {};
+}
+
+/* The cross-chain history behind the trend cards is ~95% of the data, so a
+   format-2 build ships it as its own file, fetched once the rest of the page
+   has drawn. Same query string as data.json, so the deploy's ?v= cache-buster
+   covers both. The trend section waits for it rather than drawing twice. */
+async function loadCompare(file) {
+  const grid = $('trendGrid');
+  grid.setAttribute('aria-busy', 'true');
+  try {
+    const r = await fetch(CONFIG.DATA.replace('data.json', file), { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`${file} HTTP ${r.status}`);
+    state.trendCompare = unpackCompare((await r.json()).compare);
+  } catch (e) {
+    // The single-chain cards still draw from data.json.
+    console.error(`${file} load failed`, e);
+  }
+  grid.removeAttribute('aria-busy');
+  renderTrendPicker();
+  buildTrends();
+}
+
 async function loadData() {
   try {
     const r = await fetch(CONFIG.DATA, { cache: 'no-cache' });
     if (!r.ok) throw new Error(`data.json HTTP ${r.status}`);
     const d = await r.json();
+    unpackBlock(d.series);
     const s = d.stats || {};
     state.stats = s;
     state.daily = d.daily || {};
@@ -3051,9 +3099,13 @@ async function loadData() {
     $('leveredBtn').style.display = state.dfdv ? '' : 'none';
     drawPrice();
     state.trendSeries = d.series || {};
-    state.trendCompare = d.compare || {};
-    renderTrendPicker();
-    buildTrends();
+    state.trendCompare = unpackCompare(d.compare);
+    if (d.compare || !d.compare_file) {     // format 1: everything is inline
+      renderTrendPicker();
+      buildTrends();
+    } else {
+      loadCompare(d.compare_file);          // not awaited: first paint goes ahead
+    }
     renderYield(d.yield_products);
     renderNews(d.news);
     renderSeason(d.monthly_returns);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build data.json for the Solana dashboard.
+"""Build data.json (and compare.json, see datafile.py) for the Solana dashboard.
 
 Runs server-side (locally or in CI) so the Blockworks API key never reaches the
 browser. Live keyless data — TPS, epoch, validators — is fetched client-side
@@ -23,6 +23,8 @@ import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+
+import datafile  # data.json + compare.json, either on-disk format
 
 # The python.org macOS builds ship no system roots, so HTTPS fails with
 # CERTIFICATE_VERIFY_FAILED. Prefer certifi's bundle when it is installed.
@@ -325,9 +327,12 @@ def main() -> int:
     # missing — so anything a run fails to fetch is carried over from here
     # rather than published as an absence. (Blockworks 429s every endpoint once
     # its quota is spent, which blanked nine of the fifteen cards on 2026-09-14.)
+    # datafile.load hands back the old {d, v} point lists whichever format is
+    # on disk (one file, or data.json + compare.json), so everything below —
+    # bw_current, bw_reuse, prev_compare, the carry — reads it unchanged.
     prev_all: dict = {}
     try:
-        prev_all = json.loads(OUT.read_text())
+        prev_all = datafile.load(OUT)
     except Exception:  # noqa: BLE001 - first run or unreadable
         pass
     data: dict = {
@@ -2002,8 +2007,9 @@ def main() -> int:
         "redistribution of any provider's dataset; please license source data "
         "from the providers directly.")
 
-    OUT.write_text(json.dumps(data, separators=(",", ":")))
-    print(f"\nWrote {OUT} ({OUT.stat().st_size:,} bytes) — {len(warnings)} warning(s)")
+    main_bytes, cmp_bytes = datafile.dump(data, OUT)
+    print(f"\nWrote {OUT} ({main_bytes:,} bytes) + {datafile.COMPARE_FILE} "
+          f"({cmp_bytes:,} bytes) — {len(warnings)} warning(s)")
     return 0
 
 

@@ -30,6 +30,10 @@ import csv
 import json
 import sys
 from datetime import date, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import datafile  # noqa: E402 - reads data.json + compare.json, either format
 
 # Export column name -> our chain key. The exports spell a few differently.
 CHAINS = {
@@ -81,7 +85,7 @@ def main() -> None:
     ap.add_argument("--out", help="write recovered values here as JSON")
     a = ap.parse_args()
 
-    published = (json.load(open(a.data)).get("compare") or {}).get(a.block) or {}
+    published = (datafile.load(Path(a.data)).get("compare") or {}).get(a.block) or {}
     if not published:
         sys.exit(f"no compare block {a.block!r} in {a.data}")
     rows = {r[next(iter(r))][:10]: r
