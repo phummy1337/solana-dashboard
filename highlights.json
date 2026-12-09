@@ -40,8 +40,8 @@
         {
           "d": "2026-08-17",
           "cat": "Protocol",
-          "t": "Agave 4.2 cuts rent by roughly 90%",
-          "b": "Activation began the week of 17 August, taking rent from 6,960 to 696 lamports per byte under SIMD-0437. A rent-exempt SPL token account falls from about $0.16 to $0.016 — an order of magnitude off the cost of holding state on Solana.",
+          "t": "Agave 4.2 starts a phased ~90% rent cut",
+          "b": "Agave 4.2 ships SIMD-0437, a five-step cut taking rent from 6,960 to 696 lamports per byte. Only the first step had activated by early September (on Sep 3); two of five were live by December. At full rollout a rent-exempt SPL token account would fall from about $0.16 to $0.016.",
           "u": "https://crypto.news/solana-agave-42-rent-cut-larger-transactions-200ms-slots/"
         },
         {
@@ -269,6 +269,71 @@
           "t": "Solana DvP adds an open-source settlement primitive",
           "b": "The Solana Foundation launched a delivery-versus-payment program with atomic exchange, isolated escrow and settlement deadlines. J.P. Morgan contributed input on institutional settlement practices and requirements.",
           "u": "https://solana.com/news/solana-ecosystem-roundup-october-2026"
+        }
+      ]
+    },
+    "2026-11": {
+      "note": "November took Solana out of beta and switched on direct mapping, while Samsung, Schwab and DTCC opened new routes into the network for consumers, retail investors and traditional markets.",
+      "items": [
+        {
+          "d": "2026-11-02",
+          "cat": "Payments",
+          "t": "Samsung Wallet's USDC account goes live",
+          "card": "Samsung Wallet USDC goes live",
+          "b": "Stablecoin Account opened to eligible U.S. Galaxy users a month after its October announcement, letting them buy, hold, send and receive USDC on Solana inside Samsung Wallet. Bastion provides custody, with Coinbase as sub-custodian. About 82 million U.S. devices are compatible at launch, a measure of reach rather than usage.",
+          "u": "https://solana.com/news/samsung-wallet-solana"
+        },
+        {
+          "d": "2026-11-09",
+          "cat": "Distribution",
+          "t": "Schwab opens spot SOL trading",
+          "card": "Schwab opens spot SOL",
+          "b": "Schwab Crypto added SOL/USD alongside AVAX and LINK, taking the platform to five assets, at 0.75% of each trade's value on Schwab.com, Schwab Mobile and thinkorswim. Accounts are not offered in New York or Louisiana. The listing was first announced in August.",
+          "u": "https://www.financialcontent.com/article/bizwire-2026-11-9-charles-schwab-makes-solana-avalanche-and-chainlink-available-to-trade-through-schwab-crypto-accounts"
+        },
+        {
+          "d": "2026-11-12",
+          "cat": "Real assets",
+          "t": "DTCC plans to connect its tokenization service to Solana",
+          "card": "DTCC to tokenize on Solana",
+          "b": "DTCC said eligible DTC-custodied assets will be convertible into tokens on Solana once its Tokenization Service connects to the network in the second half of 2027, with ownership rights and investor protections unchanged. Its depository held $114 trillion of securities in 2025. A plan, not a live integration.",
+          "u": "https://solana.com/news/dtcc-tokenization-service-to-connect-with-solana"
+        },
+        {
+          "d": "2026-11-16",
+          "cat": "Protocol",
+          "t": "Solana drops the beta label",
+          "card": "Solana Mainnet 1.0",
+          "b": "Announced at Breakpoint London, Solana 1.0 renames mainnet-beta to mainnet and gives the network a protocol version separate from the version numbers of clients such as Agave and Firedancer. Accounts, assets and transaction history are unaffected. The move follows October's 200ms slots and Alpenglow activation.",
+          "u": "https://solana.com/news/solana-1-0-dropping-beta-and-what-comes-next"
+        },
+        {
+          "d": "2026-11-20",
+          "cat": "Capital",
+          "t": "SOL ETFs end a six-week outflow run",
+          "b": "U.S. spot SOL ETFs took in a net $4.38M in the week of November 16–20, the first weekly inflow after six straight weeks of outflows totalling about $197M. Bitwise's BSOL drew roughly $6.08M, more than the category's net, and total assets stood near $965M on November 20.",
+          "u": "https://cryptobriefing.com/solana-etfs-inflow-bitcoin-ether-xrp-outflows/"
+        },
+        {
+          "d": "2026-11-25",
+          "cat": "Protocol",
+          "t": "Account data direct mapping goes live",
+          "b": "Validators stopped copying account data into and out of the program VM at epoch 1097, a day after the companion SIMD-0460 address-space rules activated. A few unsafe memory-access patterns now fail. The change satisfies the prerequisite for deeper CPI nesting, which is still pending.",
+          "u": "https://solana.com/upgrades/direct-mapping"
+        },
+        {
+          "d": "2026-11-25",
+          "cat": "Capital",
+          "t": "SBI Solana Global begins operating in Japan",
+          "b": "SBI Holdings, Sumitomo Mitsui Financial Group and the Solana Foundation completed a new joint-venture structure, and SBI R3 Japan began full operations as SBI Solana Global. Its four planned lines are stablecoin payments, tokenized financial assets, tokenized real-world assets and onchain asset management, starting in Japan before expanding across Asia.",
+          "u": "https://www.sbigroup.co.jp/english/news/pdf/2026/1125_a_en.pdf"
+        },
+        {
+          "d": "2026-11-30",
+          "cat": "Real assets",
+          "t": "Tokenized equities set new records",
+          "b": "Tokenized stocks on Solana did a record $1.8B of spot volume in a single week, 43% of onchain equity volume across networks that week, and $1.22B of them were circulating. Holder addresses reached 2.2 million, up from 101,000 on January 1. Several issuers' tokenized Anthropic shares traded on Solana on IPO day.",
+          "u": "https://solana.com/news/solana-ecosystem-roundup-november-2026"
         }
       ]
     }

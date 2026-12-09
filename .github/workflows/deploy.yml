@@ -240,7 +240,8 @@ jobs:
           # be published too, purely because Pages served the repo root.
           mkdir -p _site
           cp index.html data.json highlights.json quantum.json CNAME robots.txt sitemap.xml \
-             og-card-v4.png dfdv-logo.png _site/
+             og-card-v4.png dfdv-logo.png dfdv-logo-sm.png apyusd-64.png \
+             favicon.ico _site/
           # Cloudflare holds data.json at the edge, and nothing purges it on
           # deploy - so a fresh build could sit behind a stale copy for the
           # rest of the edge TTL. Stamp the URL the page fetches with this

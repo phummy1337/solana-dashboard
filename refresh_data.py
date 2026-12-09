@@ -1342,7 +1342,7 @@ def main() -> int:
                 "apy30d": round(apyx_pool.get("apyMean30d") or 0, 2),
                 "tvl_protocol": round(apyx_pool.get("tvlUsd") or 0),
                 "url": proto_urls.get("apyx-protocol") or "https://app.apyx.fi",
-                "logo": "https://apyx-token-logos.apxusd-supply-1337.workers.dev/apyusd-256.png",
+                "logo": "apyusd-64.png",  # served with the site
             }
             # First-party yield: Apyx's own API is the source of truth for
             # apyUSD's APY (DefiLlama's independent calc runs ~1pp different
@@ -1374,11 +1374,18 @@ def main() -> int:
                 print(f"  apyx protocol reserves: ${apyusd['tvl_reserves']:,.0f}")
             except Exception as e:  # noqa: BLE001
                 warn(f"accountable reserves: {e} — falling back to DefiLlama TVL")
+            # Straight from Solana (getTokenSupply on the apyUSD mint) rather
+            # than the old supply Worker, which went away in Dec 2026.
             try:
-                supply = get("https://apyusd-supply.apxusd-supply-1337.workers.dev/")
-                apyusd["tvl_solana"] = round(supply["circulatingSupply"])
+                body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "getTokenSupply",
+                                   "params": ["Ex8hKasfFCfj3yGuN5TyYRUjHePgVs3uYUJRT8geT7rv"]}).encode()
+                req = urllib.request.Request("https://api.mainnet-beta.solana.com", data=body,
+                                             headers={"User-Agent": UA, "Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=30, context=_SSL_CTX) as r:
+                    sup = json.loads(r.read().decode())["result"]["value"]
+                apyusd["tvl_solana"] = round(int(sup["amount"]) / 10 ** int(sup["decimals"]))
             except Exception as e:  # noqa: BLE001
-                warn(f"apyusd supply worker: {e}")
+                warn(f"apyusd token supply: {e}")
         else:
             warn("apyx pool not found on DefiLlama — apyUSD row will be missing")
 
