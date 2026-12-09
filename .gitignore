@@ -15,3 +15,6 @@ data.json
 # them from outside the repo.
 local/
 .bw_cache/
+
+# Written beside data.json by refresh_data.py (datafile.py); same licensing.
+compare.json

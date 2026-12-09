@@ -143,39 +143,65 @@ jobs:
           SEED_URL: ${{ github.event.inputs.seed_url }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The previous build lands in prev/ as data.json, plus compare.json
+          # when that data.json is format 2 and names one (see datafile.py).
+          # A format-1 file — the live site before the split, an older Pages
+          # artifact, a hand-repaired seed — is one self-contained data.json
+          # and needs nothing beside it. datafile.py reads either.
+          mkdir -p prev
+          # $1 = data.json URL, $2 = curl flags. Fetches compare.json from the
+          # same directory, with the same query, only when data.json asks.
+          fetch_prev() {
+            curl $2 -o prev/data.json "$1" || return 1
+            if python3 datafile.py needs-compare prev/data.json; then
+              local base="${1%%\?*}" q=""
+              if [ "$base" != "$1" ]; then q="?${1#*\?}"; fi
+              curl $2 -o prev/compare.json "${base%/*}/compare.json${q}" || return 1
+            fi
+          }
           # Recovery hatch: when the live file is already damaged, take the
           # baseline from an earlier build of this same site instead. It is the
           # site's own artifact, so nothing new is exposed and nothing is added
           # to the repo. seed_url does the same from a one-off location, for a
-          # baseline repaired by hand.
+          # baseline repaired by hand: either one self-contained data.json, or
+          # a format-2 data.json with its compare.json at the same URL path.
           if [ -n "$SEED_URL" ]; then
-            curl -fsSL --max-time 180 -o prev.json "$SEED_URL"
-            python3 -c "import json,sys; sys.exit(0 if json.load(open('prev.json')).get('stats',{}).get('price') else 1)"
-            echo "Seeded from seed_url ($(wc -c < prev.json) bytes)"
+            fetch_prev "$SEED_URL" "-fsSL --max-time 180"
+            python3 datafile.py check prev/data.json
+            echo "Seeded from seed_url ($(cat prev/*.json | wc -c) bytes)"
           elif [ -n "$SEED_RUN" ]; then
             gh run download "$SEED_RUN" -R "$GITHUB_REPOSITORY" -n github-pages -D seed
             tar -xf seed/artifact.tar -C seed
-            cp seed/data.json prev.json
-            echo "Seeded from run $SEED_RUN ($(wc -c < prev.json) bytes)"
+            cp seed/data.json prev/data.json
+            if [ -f seed/compare.json ]; then cp seed/compare.json prev/compare.json; fi
+            python3 datafile.py check prev/data.json
+            echo "Seeded from run $SEED_RUN ($(cat prev/*.json | wc -c) bytes)"
           # The live file is fetched on every run, not just the ones that reuse
           # it: a refresh carries its series forward for anything the upstream
           # fails to return, and the publish check below compares against it.
-          elif curl -fsS --max-time 120 -o prev.json "https://stateofsol.com/data.json?origin=${GITHUB_RUN_ID}" \
-             && python3 -c "import json,sys; sys.exit(0 if json.load(open('prev.json')).get('stats',{}).get('price') else 1)"; then
-            echo "Fetched the live data.json ($(wc -c < prev.json) bytes)"
+          elif fetch_prev "https://stateofsol.com/data.json?origin=${GITHUB_RUN_ID}" "-fsS --max-time 120" \
+             && python3 datafile.py check prev/data.json; then
+            echo "Fetched the live data ($(cat prev/*.json | wc -c) bytes)"
           else
             echo "No usable live data.json"
-            rm -f prev.json
+            rm -rf prev
           fi
           # A push is normally a content change, not a data change. Reuse what
           # is already live rather than spending fifteen minutes and a CoinGecko
           # rate limit rebuilding an identical file. Anything that cannot be
           # reused falls through to a full refresh, so a deploy never ships
           # without data.
+          #
+          # Either way the previous build is first rewritten here as format 2
+          # (data.json + compare.json). For a reuse that IS the deploy — so the
+          # first push after the split converts the live format-1 file without
+          # a single API call. For a refresh it is what refresh_data.py reads
+          # as its previous run; datafile.load gives it back the same {d, v}
+          # lists either way, so its Blockworks reuse checks are unaffected.
+          if [ -d prev ]; then python3 datafile.py write prev/data.json data.json; fi
           reuse=false
           if [ "$EVENT" = "push" ] || { [ "$EVENT" = "workflow_dispatch" ] && [ "$WANT_REFRESH" = "false" ]; }; then
-            if [ -f prev.json ]; then
-              cp prev.json data.json
+            if [ -d prev ]; then
               reuse=true
               echo "Reused the live data.json"
             else
@@ -184,7 +210,6 @@ jobs:
           fi
           if [ "$reuse" = false ]; then
             # refresh_data.py reads data.json as its previous run and overwrites it
-            [ -f prev.json ] && cp prev.json data.json
             python3 refresh_data.py
           fi
 
@@ -201,7 +226,8 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, sys
-          d = json.load(open("data.json"))
+          import datafile   # both files, either format, as {d, v} lists
+          d = datafile.load("data.json")
           for line in d.get("warnings") or []:
               print(f"::warning::{line}")
           # A run that resolved nothing means the key or an API broke; don't
@@ -222,10 +248,10 @@ jobs:
                         if isinstance(x, list) and x and isinstance(x[-1], dict) and "d" in x[-1]]
                   return max(ds) if ds else None
               return None
-          if os.path.exists("prev.json"):
+          if os.path.exists("prev/data.json"):
               from datetime import date, timedelta
               cut = (date.today() - timedelta(days=30)).isoformat()   # matches refresh_data.py
-              p = json.load(open("prev.json"))
+              p = datafile.load("prev/data.json")
               for kind in ("compare", "series"):
                   lost = [k for k, v in (p.get(kind) or {}).items()
                           if not (d.get(kind) or {}).get(k) and (last_date(v) or "") >= cut]
@@ -248,6 +274,10 @@ jobs:
           # build's id: a new deploy is a new cache key, never a stale hit.
           sed -i "s|DATA: 'data.json'|DATA: 'data.json?v=${GITHUB_RUN_ID}'|" _site/index.html
           grep -q "data.json?v=${GITHUB_RUN_ID}" _site/index.html
+          # The cross-chain history the trend cards draw, split out of
+          # data.json so the first paint does not wait on it (datafile.py).
+          # The page asks for it at data.json's URL, so it carries the same ?v=.
+          cp compare.json _site/
           ls -la _site
 
       - uses: actions/upload-pages-artifact@v3
