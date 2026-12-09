@@ -37,9 +37,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400..800&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<!-- Chart.js ships no date logic; the time scales below need this adapter. -->
-<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+<!-- Fetch the chart library early, but run it at the end of <body> so the
+     page paints before ~200 KB of script is parsed. -->
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js">
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js">
 <style>
   /* Design tokens lifted from solanarainbow.com so the two sites read as siblings. */
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -86,6 +87,21 @@
           border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
   .snav-in { display: flex; gap: 4px; padding: 8px 48px; overflow-x: auto; scrollbar-width: none; }
   .snav-in::-webkit-scrollbar { display: none; }
+  /* Sideways-scroll hints: anything that scrolls horizontally fades at the edge
+     that has more, and the nav also shows an arrow. */
+  .hs.more-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+               mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  .hs.more-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px);
+               mask-image: linear-gradient(to right, transparent, #000 40px); }
+  .hs.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+                      mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+  .snav .snav-arrow { display: none; position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+                width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); cursor: pointer;
+                background: rgba(6,14,38,0.95); color: var(--ink); font: 700 15px Syne; line-height: 1; padding: 0;
+                text-align: center; letter-spacing: 0; }
+  .snav .snav-arrow.r { right: 8px; } .snav .snav-arrow.l { left: 8px; }
+  .snav .snav-arrow:hover { color: var(--ink); border-color: var(--orange); }
+  .snav.more-r .snav-arrow.r, .snav.more-l .snav-arrow.l { display: block; }
   .snav button { flex: none; font: 700 11.5px Syne; letter-spacing: .07em; text-transform: uppercase;
                  color: var(--mute); background: none; border: 1px solid transparent; border-radius: 9px;
                  padding: 6px 11px; cursor: pointer; white-space: nowrap; }
@@ -157,6 +173,9 @@
   .shead { display: flex; align-items: center; gap: 14px; padding: 46px 48px 0; }
   .shead h2 { font-size: 17px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
   .shead .rule { flex: 1; height: 1px; background: var(--line-2); }
+  /* Long titles ("SOL Monthly Returns Since Inception") were cut at the
+     screen edge on phones; let them wrap there. */
+  @media (max-width: 760px) { .shead h2 { white-space: normal; line-height: 1.25; } }
   .shead .asof { font-size: 12px; font-weight: 600; color: var(--mute); font-style: italic; white-space: nowrap; }
 
   .tiles { display: grid; gap: 12px; padding: 14px 48px 0;
@@ -246,10 +265,10 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; padding: 14px 48px 0; }
   .panel.wide { grid-column: 1 / -1; }
   /* At exactly three columns the four health panels leave two empty cells;
-     let the stake panel slot in beside Network Uptime instead of full width. */
-  @media (min-width: 1055px) and (max-width: 1377px) {
-    .panel.wide { grid-column: span 2; }
-  }
+     the stake panel takes them beside Network Uptime. Decided from the grid's
+     real column count (JS below), since the left rail broke the old
+     viewport-width guess. */
+  .panel.wide.beside { grid-column: span 2; }
   .panel { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 17px 19px; }
   .panel h3 { font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
   .panel .big { font-size: 25px; font-weight: 700; margin-top: 6px; }
@@ -312,9 +331,15 @@
   .blabels button { background: none; border: 0; color: var(--muted); cursor: pointer;
                     font: inherit; padding: 0 2px; text-decoration: underline; opacity: .8; }
   .blabels button:hover { opacity: 1; color: var(--fg); }
-  .dlrow { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .dlrow { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 8px; }
+  .srcl { margin-right: auto; font-size: 11px; font-weight: 600; color: var(--mute); }
   .dlrow .dlbtn { padding: 2px 8px; font-size: 10px; border-radius: 9px; opacity: 0.6; }
   .dlrow .dlbtn:hover, .dlrow .dlbtn:focus-visible { opacity: 1; }
+  /* Touch screens: download and legend buttons get finger-sized hit areas. */
+  @media (pointer: coarse), (max-width: 760px) {
+    .dlrow .dlbtn { min-height: 36px; padding: 7px 14px; font-size: 12px; opacity: .85; }
+    .legend button.leg { min-height: 32px; padding: 4px 6px !important; }
+  }
   .stage .dlrow { margin-top: 10px; }
   /* One pill for both the selects and the date boxes that sit beside them. The
      rules used to be scoped to select, which left the date inputs wearing the
@@ -363,6 +388,7 @@
   .uchip { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
            border-radius: 9px; padding: 3px 9px; max-width: 100%; flex: 0 1 auto;
            white-space: normal; overflow-wrap: break-word; line-height: 1.35; }
+  .uchip .nw { white-space: nowrap; }
   .uchip.live    { color: #052E1C; background: var(--mint); }
   .uchip.pending { color: #12100B; background: var(--orange); }
   .uchip.dev     { color: #0B1430; background: var(--peri); }
@@ -473,6 +499,25 @@
   .ytable a.plink:hover { color: var(--ink); border-bottom-color: var(--orange); }
   .ytable tr.apyx td { background: rgba(249,115,22,0.07); border-top-color: rgba(249,115,22,0.35); }
   .ytable tr.apyx td:first-child { border-left: 3px solid var(--orange); padding-left: 10px; border-radius: 3px 0 0 3px; }
+  /* Phones: each product becomes a small card (name, then labelled platform /
+     TVL / APY lines). As a table, TVL and APY fell off the right edge. */
+  @media (max-width: 640px) {
+    .ytable thead { display: none; }
+    .ytable, .ytable tbody, .ytable tr, .ytable td { display: block; width: 100%; }
+    .ytable tr { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 9px; background: var(--panel); }
+    .ytable td { border: 0; padding: 3px 0; white-space: normal; }
+    .ytable td[data-label] { display: flex; justify-content: space-between; gap: 12px; text-align: right; }
+    .ytable td[data-label]::before { content: attr(data-label); font-size: 11px; font-weight: 700; letter-spacing: .07em;
+                                     text-transform: uppercase; color: var(--mute); text-align: left; }
+    .ytable td:first-child { padding-bottom: 6px; }
+    .ytable tr.apyx { border-color: rgba(249,115,22,0.45); background: rgba(249,115,22,0.07); }
+    .ytable tr.apyx td { background: none; border: 0; }
+    .ytable tr.apyx td:first-child { border: 0; padding-left: 0; }
+  }
+  .stable-half + .stable-half { margin-top: 14px; }
+  .stable-half .stable { width: auto; min-width: 100%; }
+  @media (max-width: 560px) { .stable-half .stable td, .stable-half .stable th { padding: 4px 3px; } }
+  .stable-cap { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin: 0 0 6px 2px; }
 
   .bar { height: 9px; border-radius: 99px; background: rgba(143,165,212,0.14); overflow: hidden; margin-top: 13px; }
   .bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--orange), #F5A524); }
@@ -545,6 +590,18 @@
   .tp-reset { background: none; border: none; cursor: pointer; color: var(--mute);
               font: 700 10px Syne; letter-spacing: .07em; text-transform: uppercase; }
   .tp-reset:hover { color: var(--orange); }
+  /* Once the picker stacks above the charts it collapses to one row, so the
+     first chart is on screen instead of a full screen of checkboxes. */
+  .tp-toggle { display: none; align-items: center; gap: 7px; white-space: nowrap; background: none; border: 0; cursor: pointer;
+               font: 700 11px Syne; letter-spacing: .09em; text-transform: uppercase; color: var(--peri); padding: 4px 0; }
+  .tp-toggle[aria-expanded="true"] .tp-caret { transform: rotate(90deg); }
+  .tp-tn { color: var(--mute); letter-spacing: .02em; }
+  @media (max-width: 1100px) {
+    .tp-toggle { display: inline-flex; }
+    .tp-title { display: none; }
+    .trend-picker:not(.open) #trendPicker { display: none; }
+    .trend-picker:not(.open) .tp-head { padding-bottom: 2px; }
+  }
   .gset { margin-left: auto; }
   .gset .ctl-label { white-space: nowrap; }
   @media (max-width: 760px) { .gset { margin-left: 0; width: 100%; } }
@@ -641,7 +698,7 @@
 
   footer { display: flex; flex-direction: column; gap: 7px;
            padding: 26px 48px 26px; border-top: 1px solid var(--line-2); margin-top: 26px; }
-  .fn { color: var(--mute); font-size: 12.5px; font-style: italic; font-weight: 600; }
+  .fn { color: #8A9BC2; font-size: 12.5px; font-style: italic; font-weight: 600; }  /* a step lighter than --mute for contrast */
   a { color: var(--peri); }
 
   @media (max-width: 760px) {
@@ -691,7 +748,7 @@
   <div class="hright">
     <a class="dfdv" href="https://defidevcorp.com" target="_blank" rel="noopener" title="DeFi Development Corp">
       <span class="builtby">Built by</span>
-      <img src="dfdv-logo.png" alt="DeFi Development Corp">
+      <img src="dfdv-logo-sm.png" alt="DeFi Development Corp" width="190" height="16">
     </a>
     <div class="live" id="live" title="Data freshness"><span class="dot"></span><span id="liveText">loading</span></div>
   </div>
@@ -700,7 +757,9 @@
 <!-- ------------------------------------------------------- section nav -->
 <!-- Buttons, not #hash links: #price is already a shareable chart state. -->
 <nav class="snav" id="snav" aria-label="Sections">
-  <div class="snav-in">
+  <button type="button" class="snav-arrow l" aria-label="Scroll sections left" tabindex="-1">‹</button>
+  <button type="button" class="snav-arrow r" aria-label="Scroll sections right" tabindex="-1">›</button>
+  <div class="snav-in hs">
     <button type="button" data-go="price">Price</button>
     <button type="button" data-go="nav-activity">Activity</button>
     <button type="button" data-go="nav-trends">Trends</button>
@@ -811,7 +870,7 @@
 </div>
 <div class="trend-shell">
   <aside class="trend-picker">
-    <div class="tp-head">Charts <button class="tp-reset" id="trendReset" type="button">Reset</button></div>
+    <div class="tp-head"><button class="tp-toggle" id="tpToggle" type="button" aria-expanded="false" aria-controls="trendPicker"><span class="tp-caret">&#9656;</span>Choose charts <span class="tp-tn" id="tpToggleN"></span></button><span class="tp-title">Charts</span> <button class="tp-reset" id="trendReset" type="button">Reset</button></div>
     <div id="trendPicker"></div>
   </aside>
   <section class="grid" id="trendGrid"></section>
@@ -825,7 +884,7 @@
   <button class="tgl" id="seasonDl" title="Download as PNG">⤓ PNG</button></div>
 <section class="grid">
   <div class="panel" style="grid-column: 1 / -1;">
-    <div style="overflow-x:auto"><table class="stable" id="seasonTable"></table></div>
+    <div class="hs" style="overflow-x:auto"><table class="stable" id="seasonTable"></table></div>
     <div class="note" id="seasonNote" style="margin-top:11px"></div>
   </div>
 </section>
@@ -843,7 +902,7 @@
       <option value="mult">Growth multiple, log</option>
     </select>
   </span>
-  <button class="tgl" id="seasonPathDl" title="Download as PNG">&#10514; PNG</button></div>
+  <button class="tgl" id="seasonPathDl" title="Download as PNG">⤓ PNG</button></div>
 <section class="grid">
   <div class="panel" id="seasonPathWrap" style="grid-column: 1 / -1;">
     <div class="note" id="seasonPathNote"></div>
@@ -860,7 +919,7 @@
 <section class="grid">
   <div class="panel" style="grid-column: 1 / -1;">
     <div class="ysub">Dollar yields</div>
-    <div style="overflow-x:auto">
+    <div class="hs" style="overflow-x:auto">
       <table class="ytable" id="yieldTable">
         <thead><tr><th>Product</th><th>Platform</th><th class="num">TVL on Solana</th><th class="num">APY (30d avg)</th></tr></thead>
         <tbody></tbody>
@@ -932,7 +991,7 @@
 
 <!-- ------------------------------------------------------ network upgrades -->
 <div class="shead" id="nav-upgrades"><h2>Network Upgrades</h2><span class="rule"></span>
-  <span class="asof">per <a href="https://solana.com/upgrades" target="_blank" rel="noopener">solana.com/upgrades</a> + governance votes · checked Nov 7, 2026</span></div>
+  <span class="asof">per <a href="https://solana.com/upgrades" target="_blank" rel="noopener">solana.com/upgrades</a> + governance votes · checked Dec 8, 2026</span></div>
 <section class="grid" id="upgradeGrid"></section>
 <div id="upgradeShipped"></div>
 
@@ -965,7 +1024,7 @@
 
 
 <footer>
-  <span class="fn">Year-to-date figures cover 1 January to the latest complete day and are not annualised. Network Revenue is Blockworks&rsquo; measure of fees, tips and other revenue the chain itself collects; the Solana figure is reported in SOL and converted at each day&rsquo;s close.</span>
+  <span class="fn">Year-to-date figures cover January 1 to the latest complete day and are not annualised. Network Revenue is Blockworks&rsquo; measure of fees, tips and other revenue the chain itself collects; the Solana figure is reported in SOL and converted at each day&rsquo;s close.</span>
   <span class="fn">Average transaction fee is total fees divided by total transactions, not a mean of daily averages. Transaction counts and average TPS cover non-vote (user) transactions, per Blockworks. Estimated staking yield assumes inflation accrues to stake and excludes MEV and validator commission.</span>
   <span class="fn"><b>Sources:</b> market, network and fee data via the
     <a href="https://docs.blockworksresearch.com/" target="_blank" rel="noopener">Blockworks API</a> ·
@@ -984,6 +1043,9 @@
     SOL and operates products referenced on this page, including Apyx.</span>
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<!-- Chart.js ships no date logic; the time scales below need this adapter. -->
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
 <script>
 /* ------------------------------------------------------------------ config */
 const CONFIG = {
@@ -1059,6 +1121,13 @@ function duration(secs) {
 }
 const fmtDate = iso => new Date(iso + 'T00:00:00Z')
   .toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const fmtTime = dt => dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+// "3:10 PM" for today, "Dec 7, 3:10 PM" otherwise, in the visitor's time zone.
+const fmtStamp = dt => {
+  const today = new Date().toDateString() === dt.toDateString();
+  return today ? fmtTime(dt)
+    : dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + fmtTime(dt);
+};
 
 const health = { net: null, data: null };
 function paintHealth() {
@@ -1067,7 +1136,7 @@ function paintHealth() {
   if (!vals.length) return;
   if (vals.every(v => v === 'ok')) {
     el.className = 'live';
-    t.textContent = 'live · ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    t.textContent = state.builtAt ? 'updated ' + fmtStamp(state.builtAt) : 'live';
   } else if (vals.some(v => v === 'ok')) { el.className = 'live stale'; t.textContent = 'partial data'; }
   else { el.className = 'live down'; t.textContent = 'offline'; }
 }
@@ -1114,9 +1183,11 @@ const RB = {
   KEYS: [-3, -2, -1, 0, 1, 2, 3, 4, 5],
   COLORS: { '-3':'#9400D3', '-2':'#6D28D9', '-1':'#3B82F6', '0':'#22C55E',
             '1':'#EAB308', '2':'#F97316', '3':'#EF4444', '4':'#EC4899', '5':'#F9A8D4' },
-  NAMES:  { '-3':'Buy Everything', '-2':'Back Up the Truck', '-1':'Accumulate',
-            '0':'Fair Value', '1':'Getting Spicy', '2':'Frothy', '3':'FOMO',
-            '4':'Take Profits', '5':'Sell Immediately' },
+  // Descriptive, not instructional: the bands say where price sits against
+  // the fitted trend, never what to do about it.
+  NAMES:  { '-3':'Far Below Trend', '-2':'Well Below Trend', '-1':'Below Trend',
+            '0':'Near Trend', '1':'Slightly Above', '2':'Above Trend', '3':'Well Above',
+            '4':'Far Above', '5':'Extreme' },
 };
 function bandAt(dateStr, idx) {
   const yrs = (Date.parse(dateStr + 'T00:00:00Z') - RB.LAUNCH) / 86400000 / 365.25;
@@ -1126,9 +1197,9 @@ function bandAt(dateStr, idx) {
 }
 /* Zone as colorable segments: band names carry their band's color. */
 /* The caption always reads upward: the zone the price is in, then the band it is
-   heading toward. Price between the Accumulate and Fair Value lines is in the
-   Fair Value zone, so it reads "Fair Value → Getting Spicy", not
-   "Accumulate → Fair Value". The top zone has nowhere further to point. */
+   heading toward. Price between the Below Trend and Near Trend lines is in the
+   Near Trend zone, so it reads "Near Trend → Slightly Above", not
+   "Below Trend → Near Trend". The top zone has nowhere further to point. */
 function zoneIndex(dateStr, close) {
   const vals = RB.KEYS.map(k => bandAt(dateStr, k));
   if (close < vals[0]) return 0;
@@ -1651,6 +1722,17 @@ const TREND_DEFAULT = ['rev', 'app_revenue', 'ytd_transactions', 'ytd_dex_volume
 /* One order for the picker and the grid alike, so a card sits where its name
    sits in the list rather than where it happens to be declared. */
 const TRENDS_AZ = [...TRENDS].sort((a, b) => a.title.localeCompare(b.title));
+// Where each card's numbers come from, as refresh_data.py fetches them.
+const TREND_SRC = {
+  price_perf: 'CoinGecko', rev: 'Blockworks', rev_share: 'Blockworks', app_revenue: 'DefiLlama',
+  active_addresses: 'Blockworks', tx_per_address: 'Blockworks', ytd_transactions: 'Blockworks',
+  tps_card: 'Blockworks', ytd_dex_volume: 'DefiLlama', tokeq_supply_chain: 'Blockworks',
+  tokeq_dexvol_chain: 'Blockworks', tokeq_holders: 'Blockworks', tokeq_products: 'Blockworks',
+  tokeq_lend_deposits: 'Blockworks', tokeq_lend_borrows: 'Blockworks', chain_fees: 'DefiLlama',
+  chain_revenue: 'DefiLlama', app_fees: 'DefiLlama', rwa_aum: 'DefiLlama', perps_volume: 'DefiLlama',
+  stablecoin_supply: 'DefiLlama', defi_tvl: 'DefiLlama', tokenized_equity_volume: 'Blockworks',
+  fsr_card: 'Blockworks fee data · FSR by DFDV', fee_median_card: 'Blockworks', fee_vol_card: 'Blockworks',
+};
 const TREND_STORE = 'sos.trends';
 let trendPicked = null;
 
@@ -1704,6 +1786,7 @@ function renderTrendPicker() {
   const count = document.createElement('div');
   count.className = 'tp-count';
   count.textContent = `${picked.length} of ${TREND_MAX} shown`;
+  if ($('tpToggleN')) $('tpToggleN').textContent = `· ${picked.length} of ${TREND_MAX}`;
   if (full) count.classList.add('at-cap');
   box.appendChild(count);
 
@@ -2510,7 +2593,7 @@ function makeTrendCard(t) {
       <div class="blabels"><span data-bfrom></span>
         <button type="button" data-breset>reset</button><span data-bto></span></div>
     </div>
-    <div class="dlrow"><button class="tgl dlbtn" data-cdl title="Download this chart as PNG">⤓ PNG</button></div>`;
+    <div class="dlrow">${TREND_SRC[orig.key] ? `<span class="srcl">Source: ${TREND_SRC[orig.key]}</span>` : ''}<button class="tgl dlbtn" data-cdl title="Download this chart as PNG">⤓ PNG</button></div>`;
   el.querySelector('[data-crange-sel]').addEventListener('change', e => {
     state.trendRanges[t.key] = e.target.value;
     delete state.trendWindow[t.key];   // a new range is a new domain to brush
@@ -2668,10 +2751,21 @@ function makeTrendCard(t) {
       segment: { borderDash: s => data[s.p1DataIndex]?.ptd ? [4, 3] : undefined },
     });
     if (cmp) {
-      datasets = seriesList.filter(c => cmp[c.key]).map(c => {
-        // Dropping non-positives keeps a log axis valid, but rebased series
-        // legitimately sit at or below zero — never filter those.
-        const data = prep(cmp[c.key]).filter(p => t.rebase || p.v > 0)
+      // Dropping non-positives keeps a log axis valid, but rebased series
+      // legitimately sit at or below zero — never filter those.
+      const raw = seriesList.filter(c => cmp[c.key])
+        .map(c => ({ c, pts: prep(cmp[c.key]).filter(p => t.rebase || p.v > 0) }));
+      // Dust floor: a chain reporting cents of tokenized-equity volume beside
+      // chains doing $100M+ stretched the log axis down to $0 for a stray red
+      // tick. Points more than six decades under the busiest chain in the
+      // window are noise, not a market; a chain left with none drops out.
+      if (!t.rebase) {
+        const top = raw.reduce((m, r) => r.pts.reduce((mm, p) => Math.max(mm, p.v), m), 0);
+        const floor = top / 1e6;
+        for (const r of raw) r.pts = r.pts.filter(p => p.v >= floor);
+      }
+      datasets = raw.map(({ c, pts }) => {
+        const data = pts
           .map(p => ({ x: plotX(p.d), xd: p.d, y: p.v, k: p.key,
                        ptd: p.ptd, n: p.n, of: p.of }));
         return {
@@ -2702,7 +2796,7 @@ function makeTrendCard(t) {
       };
       // Rank by the value currently plotted, so the order re-sorts whenever
       // the range or aggregation changes. Series with no value sink last.
-      const ranked = seriesList.filter(c => cmp[c.key])
+      const ranked = seriesList.filter(c => datasets.some(d => d.label === c.name))
         .map(c => ({ c, v: lastOf(c.name) }))
         .sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity));
       const legTag = datasets.flatMap(d => d.data).find(p => p.ptd)?.ptd;
@@ -2918,17 +3012,21 @@ async function loadData() {
     state.daily = d.daily || {};
     state.year = d.year || new Date().getUTCFullYear();
 
-    if (s.price_as_of) $('priceAsOf').textContent = 'close of ' + fmtDate(s.price_as_of);
+    // Returns are computed at build time from that moment's price; the headline
+    // tile then switches to a live quote, so say which is which.
+    state.builtAt = d.generated_at ? new Date(d.generated_at) : null;
+    if (state.builtAt) $('priceAsOf').textContent = 'returns as of ' + fmtStamp(state.builtAt);
+    else if (s.price_as_of) $('priceAsOf').textContent = 'returns as of ' + fmtDate(s.price_as_of);
 
     // price + returns
     $('t_price').textContent = price(s.price);
-    $('t_price_sub').textContent = 'live quote';
+    $('t_price_sub').textContent = state.builtAt ? 'as of ' + fmtStamp(state.builtAt) : 'last update';
     setPct($('t_r24'),  s.return_24h);
     setPct($('t_r3m'),  s.return_3m);
     setPct($('t_rytd'), s.return_ytd);
     setPct($('t_r1y'),  s.return_1y);
     setPct($('t_r5y'),  s.return_5y);
-    $('t_rytd_sub').textContent = `vs. 31 Dec ${state.year - 1} close`;
+    $('t_rytd_sub').textContent = `vs. Dec 31, ${state.year - 1} close`;
 
     renderTiles();
 
@@ -2963,7 +3061,9 @@ function renderTiles() {
   $('actTitle').textContent = mode === 'daily' ? 'Daily Snapshot' : `${yr} Year-to-Date`;
   $('ytdAsOf').textContent = mode === 'daily'
     ? (dm.as_of ? 'latest complete day · ' + fmtDate(dm.as_of) : '')
-    : (s.price_as_of ? `1 Jan – ${fmtDate(s.price_as_of)} · ${nf(s.ytd_transactions_days)} days` : '');
+    : (s.ytd_transactions_days
+        ? `Jan 1 – ${fmtDate(new Date(Date.UTC(yr, 0, s.ytd_transactions_days)).toISOString().slice(0, 10))} · ${nf(s.ytd_transactions_days)} days`
+        : '');
 
   const pctHtml = n => n == null || !isFinite(n) ? ''
     : `<span class="${n >= 0 ? 'up' : 'down'}">${(n >= 0 ? '+' : '') + n.toFixed(2)}%</span> YTD`;
@@ -3040,12 +3140,9 @@ function drawPrice() {
   priceDs.order = 10;                       // higher order draws later — price stays on top
   const sets = [priceDs];
   if (state.rainbow && cands.length) {
-    // Project the bands ~3 months past the last candle so it isn't pinned
-    // to the right edge (solanarainbow does the same with its projection).
+    // Bands stop at the last candle. Drawing them months ahead read as a
+    // price forecast, which they are not.
     const bandXs = cands.map(c => c.x);
-    const lastT = Date.parse(cands[cands.length - 1].x + 'T00:00:00Z');
-    for (let i = 1; i <= 13; i++)
-      bandXs.push(new Date(lastT + i * 7 * 86400000).toISOString().slice(0, 10));
     for (const k of RB.KEYS) sets.push({
       label: RB.NAMES[String(k)],
       data: bandXs.map(x => ({ x, y: bandAt(x, k) })),
@@ -3407,7 +3504,7 @@ async function tickSpotPrice() {
     mergePricePoints([[new Date().toISOString().slice(0, 10), p]]);
     drawPrice();
     $('t_price').textContent = price(p);
-    $('t_price_sub').textContent = 'live quote';
+    $('t_price_sub').textContent = 'live quote · ' + fmtTime(new Date());
   } catch (e) {
     console.warn('spot tick failed', e);
   }
@@ -3887,14 +3984,15 @@ function renderYield(y) {
   const row = (r, cls, tvlCell) => `<tr${cls ? ` class="${cls}"` : ''}>
     <td><span class="prod">${r.logo ? `<img class="clogo" src="${r.logo}" alt="" loading="lazy"
           onerror="this.style.display='none'">` : ''}<span class="sym">${r.symbol}</span>${cls ? '<span class="tag">Apyx</span>' : ''}</span></td>
-    <td>${r.url
+    <td data-label="Platform">${r.url
       ? `<a class="plink" href="${r.url}" target="_blank" rel="noopener" title="${r.url}">${projName(r.project)}</a>`
       : projName(r.project)}</td>
-    <td class="num">${tvlCell}</td>
-    <td class="num"><b>${r.apy30d.toFixed(2)}%</b></td></tr>`;
+    <td class="num" data-label="TVL on Solana">${tvlCell}</td>
+    <td class="num" data-label="APY (30d avg)"><b>${r.apy30d.toFixed(2)}%</b></td></tr>`;
   let html = '';
   if (y.apyusd) {
-    const a = y.apyusd;
+    // The logo ships with the site; the old CDN URL now redirects to a placeholder.
+    const a = { ...y.apyusd, logo: 'apyusd-64.png' };
     html += row(a, 'apyx', `<b>${usd(a.tvl_reserves ?? a.tvl_protocol)}</b>`);
   }
   // Solana TVL, not the product's all-chain total. Under a heading that says
@@ -3915,26 +4013,26 @@ function renderYield(y) {
 
 
 /* --------------------------------------------------------- network upgrades */
-// Mirrors solana.com/upgrades (checked 2026-11-07). Statuses move slowly;
+// Mirrors solana.com/upgrades, cross-checked against mainnet feature gates (checked 2026-12-08). Statuses move slowly;
 // update this list when that page changes. Tooltips are the plain-English
 // "what does this mean and why should I care" layer.
 const UPGRADES = [
   { name: 'More Accounts per Transaction', status: 'dev', when: 'Agave 4.5 · planned Dec 2026',
     desc: 'Planned increase from 64 to 96 accounts per v1 transaction.',
     tip: '<b>In simple terms:</b> more pools, programs and signers can fit into one v1 transaction.<br><br><b>Why it matters:</b> larger workflows need fewer separate transactions. This is planned, not live.' },
-  { name: 'sBPFv3 Programs', status: 'dev', when: 'Agave 4.4 · planned Nov 2026',
-    desc: 'New program deployments and upgrades will target sBPFv3; existing programs keep running.',
+  { name: 'sBPFv3 Programs', status: 'pending', when: 'Agave 4.4 · live on testnet',
+    desc: 'Live on testnet and devnet. Once it activates on mainnet, new deployments and upgrades must target sBPFv3; existing programs keep running.',
     tip: '<b>In simple terms:</b> new deployments move to a single supported program format.<br><br><b>Why it matters:</b> developers need to update their build target before the change activates.' },
-  { name: 'Deeper CPI Nesting', status: 'dev', when: 'Agave 4.4 · planned Nov 2026',
-    desc: 'Planned increase in nested program calls from 4 to 8 levels.',
+  { name: 'Deeper CPI Nesting', status: 'pending', when: 'Agave 4.4 · not yet scheduled',
+    desc: 'Will raise nested program calls from 4 to 8 levels; its prerequisite, direct mapping, went live in November.',
     tip: '<b>In simple terms:</b> programs can call through longer chains of other programs.<br><br><b>Why it matters:</b> more complex composable workflows can fit in one transaction. Not yet live.' },
-  { name: 'Account Data Direct Mapping', status: 'pending', when: 'unscheduled',
-    desc: 'Removes account-data copying and changes some unsafe program access patterns.',
-    tip: '<b>In simple terms:</b> validators will access account data without extra copies.<br><br><b>Why it matters:</b> efficiency improves, but affected programs must check compatibility before activation.' },
+  { name: 'Account Data Direct Mapping', status: 'live', when: 'Nov 25, 2026',
+    desc: 'Validators no longer copy account data into and out of programs; a few unsafe memory-access patterns now fail.',
+    tip: '<b>In simple terms:</b> validators access account data in place instead of copying it for every program call.<br><br><b>Why it matters:</b> program execution gets cheaper, and it unlocks deeper program-to-program calls. Programs relying on the unsafe patterns it removed had to update.' },
   { name: 'Durable Nonce Deprecation', status: 'dev', when: 'unscheduled',
     desc: 'Plans to move offline signing from the runtime into onchain programs.',
     tip: '<b>In simple terms:</b> the replacement mechanism must be ready before the migration window starts.<br><br><b>Why it matters:</b> offline-signing integrations will need a migration; this is not a completed removal.' },
-  { name: 'Double Disinflation Rate (SIMD-0550)', status: 'gov',
+  { name: 'Double Disinflation Rate (SIMD-0550)', status: 'gov', when: 'Agave 4.5 · awaiting testnet',
     desc: 'Approved proposal to raise annual disinflation from 15% to 30%; activation remains pending.',
     tip: '<b>In simple terms:</b> Solana&rsquo;s inflation rate already shrinks every year; the approved proposal would double how fast, from 15% to 30% per year, after activation. SIMD-0607 must activate first. Validators approved it in August 2026 in Solana&rsquo;s first binding governance vote (SGP-0002, 67% of participating stake in favor).<br><br><b>Why it matters:</b> the proposal projects reaching terminal 1.5% inflation sooner and roughly 18.9 million fewer SOL issued over six years. These are proposal estimates, not an already-active supply change.' },
   { name: 'Alpenglow (Votor)', status: 'live', when: 'Oct 21, 2026',
@@ -3943,8 +4041,8 @@ const UPGRADES = [
   { name: 'Reduced Slot Times', status: 'live', when: 'Oct 9, 2026',
     desc: 'Target slot times are now 200 ms, down from 400 ms.',
     tip: '<b>In simple terms:</b> the network produces blocks twice as often.<br><br><b>Why it matters:</b> confirmations land roughly twice as fast and the chain can process more per second — apps feel snappier without any code changes.' },
-  { name: 'Reduced Rent', status: 'partial', when: 'five-stage rollout',
-    desc: 'Cuts onchain storage deposits by 90%, phased over five steps.',
+  { name: 'Reduced Rent', status: 'partial', when: '2 of 5 steps live',
+    desc: 'Two of five steps are live, cutting rent from 6,960 to 5,080 lamports per byte; all five would take it to 696, a 90% cut.',
     tip: '<b>In simple terms:</b> storing data on Solana requires a refundable deposit ("rent"); this cuts it by about 90%.<br><br><b>Why it matters:</b> creating accounts, tokens and app data gets much cheaper, lowering the cost of onboarding users at scale.' },
   { name: 'Larger Transaction Sizes', status: 'live', when: 'Sep 2026',
     desc: 'Raised the max transaction size from 1,232 to 4,096 bytes.',
@@ -3975,7 +4073,11 @@ const U_CARD = u => `
         <h3 style="display:flex;align-items:center">${u.name}
           <span class="uinfo" tabindex="0" role="button" aria-label="What this means">?<span class="tipbox">${u.tip}</span></span>
         </h3>
-        <span class="uchip ${u.status === 'partial' ? 'pending' : u.status}">${U_STATUS[u.status]}${u.when ? ` · ${u.when}` : ''}</span>
+        <span class="uchip ${u.status === 'partial' ? 'pending' : u.status}">${
+          // Each "·" part stays whole, so a pill breaks between parts rather
+          // than stranding "2026" on a line of its own.
+          [U_STATUS[u.status], ...(u.when ? u.when.split(' · ') : [])].map(p => `<span class="nw">${p}</span>`).join(' · ')
+        }</span>
       </div>
       <div class="udesc">${u.desc}</div>
     </div>`;
@@ -4175,7 +4277,9 @@ async function loadQuantum() {
 }
 
 /* ------------------------------------------------------------- marquee */
-const DFDV_PROMO = { s: 'DFDV', t: 'DFDV = The Best Way To Get Levered SOL Exposure',
+// Labelled as DFDV's own content, and no superlative claim: this ticker otherwise
+// carries third-party news, and DFDV is a listed company.
+const DFDV_PROMO = { s: 'From DFDV', t: 'The SOL Boost: how DFDV offers levered SOL exposure',
                      u: 'https://defidevcorp.beehiiv.com/p/the-sol-boost' };
 function renderMarquee(items) {
   const track = $('marqueeTrack');
@@ -4183,7 +4287,7 @@ function renderMarquee(items) {
   const seq = [];
   (items || []).slice(0, 10).forEach((n, i) => {
     seq.push([n, false]);
-    if (i === 2) seq.push([DFDV_PROMO, true]);   // sneak the promo in early
+    if (i === 2) seq.push([DFDV_PROMO, true]);
   });
   if (!seq.length) seq.push([DFDV_PROMO, true]);
   if (!seq.some(([, p]) => p)) seq.push([DFDV_PROMO, true]);
@@ -4291,7 +4395,8 @@ let seasonData = null;
 const heatBg = v => v == null ? 'transparent'
   : (v >= 0 ? `rgba(20,241,149,${Math.min(Math.abs(v) / 60, 1) * 0.5 + 0.05})`
             : `rgba(255,107,107,${Math.min(Math.abs(v) / 60, 1) * 0.5 + 0.05})`);
-const cellTxt = v => v == null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
+const cellTxt = v => v == null ? '—' : (v >= 0 ? '+' : '') +
+  v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
 
 /* Closed months plus the one in progress. They arrive separately so the
    averages, medians and hit rates are computed on closed months alone; both
@@ -4313,8 +4418,15 @@ function renderSeason(md) {
   const { rows: gridRows, mtdYear, mtdMonth, asOf } = seasonRows(md);
   const years = Object.keys(gridRows).sort();
   const t = $('seasonTable');
+  // Narrow screens get two half-year tables instead of one 14-column table
+  // that showed Jan–Apr and hid the rest off-screen.
+  const halves = matchMedia('(max-width: 900px)').matches;
+  const quarters = matchMedia('(max-width: 560px)').matches;
+  const st = md.stats || {};
+  const build = (from, to, withYear) => {
+  const IDX = MONTHS.map((_, i) => i).filter(i => i >= from && i <= to);
   let html = '<thead><tr><th class="yr">Year</th>' +
-    MONTHS.map(m => `<th>${m}</th>`).join('') + '<th>Year</th></tr></thead><tbody>';
+    IDX.map(i => `<th>${MONTHS[i]}</th>`).join('') + (withYear ? '<th>Year</th>' : '') + '</tr></thead><tbody>';
   for (const y of years) {
     const row = gridRows[y];
     // The year column compounds closed months only, so it keeps meaning the
@@ -4322,29 +4434,48 @@ function renderSeason(md) {
     const closed = md.grid[y] || {};
     const yearVal = Object.values(closed).reduce((a, v) => a * (1 + v / 100), 1);
     const yv = Object.keys(closed).length ? (yearVal - 1) * 100 : null;
-    html += `<tr><td class="yr">${y}</td>` + MONTHS.map((_, i) => {
+    html += `<tr><td class="yr">${y}</td>` + IDX.map(i => {
       const v = row[i + 1];
       if (v == null) return '<td class="na">—</td>';
       const live = y === mtdYear && i + 1 === mtdMonth;
       return `<td class="${live ? 'mtd' : ''}" style="background:${heatBg(v)}"` +
         (live ? ` title="Month to date through ${fmtDate(asOf)}"` : '') +
         `>${cellTxt(v)}</td>`;
-    }).join('') + `<td style="background:${heatBg(yv)}"><b>${cellTxt(yv)}</b></td></tr>`;
+    }).join('') + (withYear ? `<td style="background:${heatBg(yv)}"><b>${cellTxt(yv)}</b></td>` : '') + '</tr>';
   }
-  const st = md.stats || {};
   const aggRow = (label, pick, cls) =>
-    `<tr class="agg ${cls}"><th class="yr">${label}</th>` + MONTHS.map((_, i) => {
+    `<tr class="agg ${cls}"><th class="yr">${label}</th>` + IDX.map(i => {
       const s = st[i + 1];
       const v = s ? pick(s) : null;
       return v == null ? '<td class="na">—</td>'
         : `<td style="background:${heatBg(v)}">${cellTxt(v)}</td>`;
-    }).join('') + '<td class="na">—</td></tr>';
+    }).join('') + (withYear ? '<td class="na">—</td>' : '') + '</tr>';
+  if (!IDX.length) return html + '</tbody>';     // the year-only table has no month stats
   html += aggRow('Average', s => s.avg, 'sep') + aggRow('Median', s => s.med, '');
-  html += `<tr class="agg"><th class="yr">Positive</th>` + MONTHS.map((_, i) => {
+  html += `<tr class="agg"><th class="yr">Positive</th>` + IDX.map(i => {
     const s = st[i + 1];
     return s ? `<td>${s.pos}/${s.n}</td>` : '<td class="na">—</td>';
-  }).join('') + '<td class="na">—</td></tr></tbody>';
-  t.innerHTML = html;
+  }).join('') + (withYear ? '<td class="na">—</td>' : '') + '</tr></tbody>';
+  return html;
+  };
+  const wrap = t.parentElement;
+  wrap.querySelectorAll('.stable-half').forEach(n => n.remove());
+  if (halves) {
+    t.style.display = 'none';
+    const parts = quarters
+      ? [['Jan – Mar', 0, 2, false], ['Apr – Jun', 3, 5, false], ['Jul – Sep', 6, 8, false],
+         ['Oct – Dec', 9, 11, false], ['Full year', 12, 11, true]]
+      : [['Jan – Jun', 0, 5, false], ['Jul – Dec · full year', 6, 11, true]];
+    for (const [cap, a, b, yr] of parts) {
+      const box = document.createElement('div');
+      box.className = 'stable-half';
+      box.innerHTML = `<div class="stable-cap">${cap}</div><table class="stable">${build(a, b, yr)}</table>`;
+      wrap.appendChild(box);
+    }
+  } else {
+    t.style.display = '';
+    t.innerHTML = build(0, 11, true);
+  }
 
   const best = Object.entries(st).sort((a, b) => b[1].med - a[1].med)[0];
   const worst = Object.entries(st).sort((a, b) => a[1].med - b[1].med)[0];
@@ -4596,11 +4727,52 @@ async function loadHighlights() {
 try { localStorage.removeItem('sos.upgradesShipped'); } catch { /* private mode */ }
 /* Space the nav takes at the top of the screen: its height as a top bar, nothing
    as a left rail. Used by every scroll-to-section jump. */
+/* Marks .hs scrollers with more-l / more-r while there is more to see that
+   way; the section nav mirrors it so its arrows show. */
+function scrollHints(el, mirror) {
+  const upd = () => {
+    const max = el.scrollWidth - el.clientWidth;
+    const r = max > 2 && el.scrollLeft < max - 2, l = el.scrollLeft > 2;
+    for (const t of [el, mirror].filter(Boolean)) {
+      t.classList.toggle('more-r', r); t.classList.toggle('more-l', l);
+    }
+  };
+  el.addEventListener('scroll', upd, { passive: true });
+  if ('ResizeObserver' in window) new ResizeObserver(upd).observe(el);
+  addEventListener('resize', upd);
+  upd();
+  return upd;
+}
+document.querySelectorAll('.hs').forEach(el => {
+  const nav = el.closest('.snav');
+  scrollHints(el, nav);
+  if (nav) nav.querySelectorAll('.snav-arrow').forEach(b => b.addEventListener('click', () =>
+    el.scrollBy({ left: (b.classList.contains('r') ? 1 : -1) * el.clientWidth * 0.6, behavior: 'smooth' })));
+});
+// The returns grid switches between one table and two half-year tables.
+for (const q of ['(max-width: 900px)', '(max-width: 560px)'])
+  matchMedia(q).addEventListener('change', () => { if (seasonData) renderSeason(seasonData); });
+
 function navOffset() {
   const nav = $('snav');
   if (!nav || getComputedStyle(nav).position === 'fixed') return 0;
   return nav.offsetHeight;
 }
+$('tpToggle')?.addEventListener('click', e => {
+  const open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
+  e.currentTarget.setAttribute('aria-expanded', String(open));
+  e.currentTarget.closest('.trend-picker').classList.toggle('open', open);
+});
+// See .panel.wide.beside: span two columns only when the grid has three.
+document.querySelectorAll('.grid').forEach(g => {
+  const wide = g.querySelector(':scope > .panel.wide');
+  if (!wide) return;
+  const fit = () => wide.classList.toggle('beside',
+    getComputedStyle(g).gridTemplateColumns.split(' ').length === 3);
+  fit();
+  addEventListener('resize', fit);
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(g);
+});
 (function sectionNav() {
   const nav = $('snav');
   if (!nav) return;
