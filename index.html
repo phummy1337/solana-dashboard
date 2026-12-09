@@ -206,7 +206,7 @@
 
   /* Side-by-side: activity tiles left, price chart right. The chart column
      flexes so the canvas grows to match the tile column's height. */
-  .split { display: grid; grid-template-columns: minmax(310px, 3.5fr) 8.5fr; gap: 0 28px; padding: 0 48px; }
+  .split { display: grid; grid-template-columns: minmax(310px, 3.5fr) 8.5fr; gap: 0 20px; padding: 0 48px; }
   /* Compact snapshot tiles so the chart column dominates */
   .split .tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px; }
   .split .tile { padding: 11px 13px; }
@@ -227,6 +227,9 @@
   /* Keep the chart controls on one line in the narrower split column: tighter
      buttons, no RANGE/SCALE labels (the buttons speak for themselves). */
   @media (min-width: 1181px) {
+    /* Grow to the snapshot column's height rather than a fixed 2:1 frame,
+       which left a block of empty space under the legend. */
+    .split-right .stage .wrap { flex: 1 1 0; height: 0; aspect-ratio: auto; min-height: 360px; }
     .split .controls { flex-wrap: nowrap; gap: 6px; }
     .split .controls .ctl-label { display: none; }
     .split .controls button.tgl { padding: 6px 11px; font-size: 12.5px; white-space: nowrap; }
@@ -3207,9 +3210,12 @@ function drawPrice() {
   priceDs.order = 10;                       // higher order draws later — price stays on top
   const sets = [priceDs];
   if (state.rainbow && cands.length) {
-    // Bands stop at the last candle. Drawing them months ahead read as a
-    // price forecast, which they are not.
+    // Run the bands 12 weeks past the last candle so the latest reading isn't
+    // pinned to the right edge.
     const bandXs = cands.map(c => c.x);
+    const lastT = Date.parse(cands[cands.length - 1].x + 'T00:00:00Z');
+    for (let i = 1; i <= 12; i++)
+      bandXs.push(new Date(lastT + i * 7 * 86400000).toISOString().slice(0, 10));
     for (const k of RB.KEYS) sets.push({
       label: RB.NAMES[String(k)],
       data: bandXs.map(x => ({ x, y: bandAt(x, k) })),
