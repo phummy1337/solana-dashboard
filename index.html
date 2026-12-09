@@ -638,12 +638,18 @@
   .q-filters .lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin-right: 3px; }
   .q-filters button.tgl { padding: 4px 10px; font-size: 12px; }
   .q-count { font-size: 12px; color: var(--mute); font-weight: 600; margin-left: auto; }
-  /* About ten rows, then the list scrolls inside its own box so the page
-     below stays one flick away. */
+  /* Seven rows by default with a "Show all" button; once expanded, about ten
+     rows show and the rest scroll inside the box so the page below stays one
+     flick away. */
   .q-list { border: 1px solid var(--line); border-radius: 12px; background: rgba(3, 8, 21, 0.35);
-            max-height: min(540px, 70vh); overflow-y: auto; position: relative; overscroll-behavior: contain;
+            position: relative; overscroll-behavior: contain;
             padding: 0 10px; scrollbar-width: thin; scrollbar-color: rgba(143,165,212,0.35) transparent; }
   .q-list .q-item:last-child { border-bottom: 0; }
+  .q-list.all { max-height: min(540px, 70vh); overflow-y: auto; }
+  .q-more { display: block; margin: 10px auto 0; font: 700 11px Syne; letter-spacing: .08em; text-transform: uppercase;
+            color: var(--peri); background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
+            padding: 8px 16px; cursor: pointer; }
+  .q-more:hover { color: var(--ink); border-color: var(--orange); }
   .q-item { border-bottom: 1px solid var(--line); scroll-margin-top: 8px; }
   .q-item > summary { list-style: none; cursor: pointer; display: grid; align-items: center; gap: 4px 12px;
                       grid-template-columns: 12px minmax(0, 1fr) auto; padding: 10px 4px; }
@@ -4132,7 +4138,8 @@ const Q_GROUP_COLOR = { live: 'var(--mint)', dev: 'var(--orange)', res: '#38BDF8
 const Q_TRACK_LABEL = { protocol: 'Solana protocol', ecosystem: 'Built on Solana', research: 'Threat research' };
 const Q_LAYER_LABEL = { accounts: 'Accounts', transactions: 'Transactions', programs: 'Programs',
                         networking: 'Networking', consensus: 'Consensus', cross_layer: 'Cross-layer' };
-const qState = { data: null, track: 'all', group: 'all', open: false };
+const Q_PREVIEW = 7;   // rows shown before "Show all"
+const qState = { data: null, track: 'all', group: 'all', open: true, all: false };
 const qEsc = v => String(v ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const qDate = d => {
@@ -4221,12 +4228,15 @@ function renderQuantum() {
         <div class="grp"><span class="lbl">Status</span>${groups.map(g => btn('group', g)).join('')}</div>
         <span class="q-count">${shown.length} of ${items.length} shown</span>
       </div>
-      <div class="q-list">${shown.map(qItem).join('') || '<div class="q-intro" style="padding:14px 4px">Nothing matches these filters.</div>'}</div>
+      <div class="q-list${qState.all ? ' all' : ''}">${(qState.all ? shown : shown.slice(0, Q_PREVIEW)).map(qItem).join('')
+        || '<div class="q-intro" style="padding:14px 4px">Nothing matches these filters.</div>'}</div>
+      ${shown.length > Q_PREVIEW ? `<button type="button" class="q-more" data-qmore>${
+        qState.all ? 'Show fewer ▴' : `Show all ${shown.length} ▾`}</button>` : ''}
     </div>`;
 }
 
 function qJump(id) {
-  qState.open = true; qState.track = 'all'; qState.group = 'all';
+  qState.open = true; qState.track = 'all'; qState.group = 'all'; qState.all = true;
   try { localStorage.setItem(Q_OPEN, 'true'); } catch { /* private mode */ }
   renderQuantum();
   const el = document.getElementById('q-' + id);
@@ -4255,7 +4265,14 @@ function wireQuantum() {
     if (t) {
       if (t.dataset.qtrack) qState.track = t.dataset.qtrack;
       if (t.dataset.qgroup) qState.group = t.dataset.qgroup;
+      qState.all = false;
       renderQuantum();
+      return;
+    }
+    if (e.target.closest('[data-qmore]')) {
+      qState.all = !qState.all;
+      renderQuantum();
+      if (!qState.all) scrollTo({ top: $('quantum').getBoundingClientRect().top + scrollY - navOffset() - 8 });
       return;
     }
     const j = e.target.closest('[data-qjump]');
@@ -4264,7 +4281,7 @@ function wireQuantum() {
 }
 
 async function loadQuantum() {
-  try { qState.open = JSON.parse(localStorage.getItem(Q_OPEN) || 'false'); } catch { /* private mode */ }
+  try { qState.open = JSON.parse(localStorage.getItem(Q_OPEN) ?? 'true'); } catch { /* private mode */ }
   wireQuantum();
   try {
     const r = await fetch('quantum.json', { cache: 'no-cache' });
