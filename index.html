@@ -2668,10 +2668,21 @@ function makeTrendCard(t) {
       segment: { borderDash: s => data[s.p1DataIndex]?.ptd ? [4, 3] : undefined },
     });
     if (cmp) {
-      datasets = seriesList.filter(c => cmp[c.key]).map(c => {
-        // Dropping non-positives keeps a log axis valid, but rebased series
-        // legitimately sit at or below zero — never filter those.
-        const data = prep(cmp[c.key]).filter(p => t.rebase || p.v > 0)
+      // Dropping non-positives keeps a log axis valid, but rebased series
+      // legitimately sit at or below zero — never filter those.
+      const raw = seriesList.filter(c => cmp[c.key])
+        .map(c => ({ c, pts: prep(cmp[c.key]).filter(p => t.rebase || p.v > 0) }));
+      // Dust floor: a chain reporting cents of tokenized-equity volume beside
+      // chains doing $100M+ stretched the log axis down to $0 for a stray red
+      // tick. Points more than six decades under the busiest chain in the
+      // window are noise, not a market; a chain left with none drops out.
+      if (!t.rebase) {
+        const top = raw.reduce((m, r) => r.pts.reduce((mm, p) => Math.max(mm, p.v), m), 0);
+        const floor = top / 1e6;
+        for (const r of raw) r.pts = r.pts.filter(p => p.v >= floor);
+      }
+      datasets = raw.map(({ c, pts }) => {
+        const data = pts
           .map(p => ({ x: plotX(p.d), xd: p.d, y: p.v, k: p.key,
                        ptd: p.ptd, n: p.n, of: p.of }));
         return {
@@ -2702,7 +2713,7 @@ function makeTrendCard(t) {
       };
       // Rank by the value currently plotted, so the order re-sorts whenever
       // the range or aggregation changes. Series with no value sink last.
-      const ranked = seriesList.filter(c => cmp[c.key])
+      const ranked = seriesList.filter(c => datasets.some(d => d.label === c.name))
         .map(c => ({ c, v: lastOf(c.name) }))
         .sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity));
       const legTag = datasets.flatMap(d => d.data).find(p => p.ptd)?.ptd;
