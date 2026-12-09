@@ -614,6 +614,9 @@
   .ushipped-head[aria-expanded="true"] .tp-caret { transform: rotate(90deg); }
   .ushipped-n { color: var(--peri); opacity: .7; letter-spacing: 0; }
   .ushipped-grid { margin-top: 10px; }
+  /* .grid sets display:grid, which beats the browser's own [hidden] rule, so the
+     collapsed list was only collapsed in name. */
+  .ushipped-grid[hidden] { display: none; }
 
   /* quantum readiness — one section, collapsed to a summary until opened */
   .q-intro { font-size: 13.5px; color: var(--peri); font-weight: 600; line-height: 1.5; max-width: 980px; }
@@ -635,12 +638,18 @@
   .q-filters .lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin-right: 3px; }
   .q-filters button.tgl { padding: 4px 10px; font-size: 12px; }
   .q-count { font-size: 12px; color: var(--mute); font-weight: 600; margin-left: auto; }
-  /* About ten rows, then the list scrolls inside its own box so the page
-     below stays one flick away. */
+  /* Seven rows by default with a "Show all" button; once expanded, about ten
+     rows show and the rest scroll inside the box so the page below stays one
+     flick away. */
   .q-list { border: 1px solid var(--line); border-radius: 12px; background: rgba(3, 8, 21, 0.35);
-            max-height: min(540px, 70vh); overflow-y: auto; position: relative; overscroll-behavior: contain;
+            position: relative; overscroll-behavior: contain;
             padding: 0 10px; scrollbar-width: thin; scrollbar-color: rgba(143,165,212,0.35) transparent; }
   .q-list .q-item:last-child { border-bottom: 0; }
+  .q-list.all { max-height: min(540px, 70vh); overflow-y: auto; }
+  .q-more { display: block; margin: 10px auto 0; font: 700 11px Syne; letter-spacing: .08em; text-transform: uppercase;
+            color: var(--peri); background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
+            padding: 8px 16px; cursor: pointer; }
+  .q-more:hover { color: var(--ink); border-color: var(--orange); }
   .q-item { border-bottom: 1px solid var(--line); scroll-margin-top: 8px; }
   .q-item > summary { list-style: none; cursor: pointer; display: grid; align-items: center; gap: 4px 12px;
                       grid-template-columns: 12px minmax(0, 1fr) auto; padding: 10px 4px; }
@@ -1718,7 +1727,12 @@ function trendCutoff(range, key, earliest) {
 
 /* Which cards are on screen. Everything else stays one click away in the
    picker rather than being rendered sixteen-at-once into a wall nobody reads. */
-const TREND_DEFAULT = ['rev', 'app_revenue', 'ytd_transactions', 'ytd_dex_volume'];
+// Eight by default (also the cap), one or two from each group.
+const TREND_DEFAULT = ['rev', 'app_revenue', 'ytd_transactions', 'active_addresses',
+                       'ytd_dex_volume', 'perps_volume', 'stablecoin_supply', 'tokeq_supply_chain'];
+// The four-card default before Dec 2026. A saved selection equal to it was never
+// a choice, so it gets the new default rather than pinning those four.
+const TREND_DEFAULT_OLD = ['rev', 'app_revenue', 'ytd_transactions', 'ytd_dex_volume'];
 /* One order for the picker and the grid alike, so a card sits where its name
    sits in the list rather than where it happens to be declared. */
 const TRENDS_AZ = [...TRENDS].sort((a, b) => a.title.localeCompare(b.title));
@@ -1740,7 +1754,8 @@ function pickedTrends() {
   if (!trendPicked) {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(TREND_STORE) || 'null'); } catch { /* private mode */ }
-    const valid = Array.isArray(saved) ? saved.filter(k => TRENDS.some(t => t.key === k)) : [];
+    let valid = Array.isArray(saved) ? saved.filter(k => TRENDS.some(t => t.key === k)) : [];
+    if (valid.length === TREND_DEFAULT_OLD.length && TREND_DEFAULT_OLD.every(k => valid.includes(k))) valid = [];
     // A selection saved before the cap existed could be longer than it.
     trendPicked = (valid.length ? valid : [...TREND_DEFAULT]).slice(0, TREND_MAX);
   }
@@ -1758,7 +1773,7 @@ function setPicked(keys) {
    dashboard and becomes a scroll — the cards below the fold are no longer
    compared with anything, they are just queued. The cap is a display limit,
    not a limit on what is tracked: everything stays in the picker. */
-const TREND_MAX = 10;
+const TREND_MAX = 8;
 const TREND_OPEN = 'sos.trendOpen';
 function trendOpen() {
   try { return JSON.parse(localStorage.getItem(TREND_OPEN) || '{}') || {}; }
@@ -4129,7 +4144,8 @@ const Q_GROUP_COLOR = { live: 'var(--mint)', dev: 'var(--orange)', res: '#38BDF8
 const Q_TRACK_LABEL = { protocol: 'Solana protocol', ecosystem: 'Built on Solana', research: 'Threat research' };
 const Q_LAYER_LABEL = { accounts: 'Accounts', transactions: 'Transactions', programs: 'Programs',
                         networking: 'Networking', consensus: 'Consensus', cross_layer: 'Cross-layer' };
-const qState = { data: null, track: 'all', group: 'all', open: false };
+const Q_PREVIEW = 7;   // rows shown before "Show all"
+const qState = { data: null, track: 'all', group: 'all', open: true, all: false };
 const qEsc = v => String(v ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const qDate = d => {
@@ -4218,12 +4234,15 @@ function renderQuantum() {
         <div class="grp"><span class="lbl">Status</span>${groups.map(g => btn('group', g)).join('')}</div>
         <span class="q-count">${shown.length} of ${items.length} shown</span>
       </div>
-      <div class="q-list">${shown.map(qItem).join('') || '<div class="q-intro" style="padding:14px 4px">Nothing matches these filters.</div>'}</div>
+      <div class="q-list${qState.all ? ' all' : ''}">${(qState.all ? shown : shown.slice(0, Q_PREVIEW)).map(qItem).join('')
+        || '<div class="q-intro" style="padding:14px 4px">Nothing matches these filters.</div>'}</div>
+      ${shown.length > Q_PREVIEW ? `<button type="button" class="q-more" data-qmore>${
+        qState.all ? 'Show fewer ▴' : `Show all ${shown.length} ▾`}</button>` : ''}
     </div>`;
 }
 
 function qJump(id) {
-  qState.open = true; qState.track = 'all'; qState.group = 'all';
+  qState.open = true; qState.track = 'all'; qState.group = 'all'; qState.all = true;
   try { localStorage.setItem(Q_OPEN, 'true'); } catch { /* private mode */ }
   renderQuantum();
   const el = document.getElementById('q-' + id);
@@ -4252,7 +4271,14 @@ function wireQuantum() {
     if (t) {
       if (t.dataset.qtrack) qState.track = t.dataset.qtrack;
       if (t.dataset.qgroup) qState.group = t.dataset.qgroup;
+      qState.all = false;
       renderQuantum();
+      return;
+    }
+    if (e.target.closest('[data-qmore]')) {
+      qState.all = !qState.all;
+      renderQuantum();
+      if (!qState.all) scrollTo({ top: $('quantum').getBoundingClientRect().top + scrollY - navOffset() - 8 });
       return;
     }
     const j = e.target.closest('[data-qjump]');
@@ -4261,7 +4287,7 @@ function wireQuantum() {
 }
 
 async function loadQuantum() {
-  try { qState.open = JSON.parse(localStorage.getItem(Q_OPEN) || 'false'); } catch { /* private mode */ }
+  try { qState.open = JSON.parse(localStorage.getItem(Q_OPEN) ?? 'true'); } catch { /* private mode */ }
   wireQuantum();
   try {
     const r = await fetch('quantum.json', { cache: 'no-cache' });
