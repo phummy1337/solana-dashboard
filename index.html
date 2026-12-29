@@ -1060,7 +1060,6 @@
     chain TVL, app revenue, DEX volume, stablecoin supply, yields and platform links via
     <a href="https://defillama.com/" target="_blank" rel="noopener">DefiLlama</a> ·
     token logos and total supply via <a href="https://www.coingecko.com/" target="_blank" rel="noopener">CoinGecko</a> ·
-    Apyx reserves via <a href="https://accountable.apyx.fi/" target="_blank" rel="noopener">Accountable</a> ·
     live chain data via public Solana RPC (<a href="https://publicnode.com/" target="_blank" rel="noopener">PublicNode</a>) ·
     upgrade status per <a href="https://solana.com/upgrades" target="_blank" rel="noopener">solana.com/upgrades</a> ·
     outage history per <a href="https://www.helius.dev/blog/solana-outages-complete-history" target="_blank" rel="noopener">Helius</a>.</span>
@@ -4083,7 +4082,7 @@ function renderYield(y) {
   if (y.apyusd) {
     // The logo ships with the site; the old CDN URL now redirects to a placeholder.
     const a = { ...y.apyusd, logo: 'apyusd-64.png' };
-    html += row(a, 'apyx', `<b>${usd(a.tvl_reserves ?? a.tvl_protocol)}</b>`);
+    html += row(a, 'apyx', `<b>${usd(a.tvl_protocol)}</b>`);
   }
   // Solana TVL, not the product's all-chain total. Under a heading that says
   // "on Solana", BUIDL's $3.05B and USDY's $2.20B are mostly Ethereum; the

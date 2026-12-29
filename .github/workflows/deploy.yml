@@ -18,7 +18,9 @@ on:
     # Kept as a safety net, not the primary trigger: one late run a day is far
     # better than none if the Worker or its token ever stops. Deliberately off
     # the hour, which is when GitHub's queue is most congested.
-    - cron: "37 20 * * *"
+    # It arrives 3-6 hours late, so 17:37 lands the same UTC evening, after the
+    # Worker's last pass; 20:37 was slipping past midnight.
+    - cron: "37 17 * * *"
   workflow_dispatch:
     inputs:
       refresh:

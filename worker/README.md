@@ -8,7 +8,7 @@ GitHub's `schedule` event is best-effort. Measured on this repo over six days
 it delivered **2–3 of the 4 runs a day** it was asked for, and the last one
 landed **2–3 hours late** every time. `repository_dispatch` is an on-demand
 event and starts within seconds, so the schedule lives here and GitHub keeps a
-single late cron (`37 20 * * *`) purely as a fallback for if this Worker or its
+single late cron (`37 17 * * *`) purely as a fallback for if this Worker or its
 token ever stops.
 
 ## Setup (one-off)

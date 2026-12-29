@@ -897,13 +897,21 @@ def main() -> int:
     # so the next run picks it up. Takes Pro spend from ~1,440 calls a month to
     # ~360 without changing a single published number.
     yesterday = (date.today() - timedelta(days=1)).isoformat()
+    METERED_FROM_HOUR = 15   # UTC; the 15:15 and 19:15 passes both qualify
+    carry_from = (date.today() - timedelta(days=3)).isoformat()
 
     def needs_refetch(block_key: str) -> bool:
         prev_block = (prev_all.get("compare") or {}).get(block_key) or {}
         if not prev_block:
             return True
         newest = max((pts[-1]["d"] for pts in prev_block.values() if pts), default="")
-        return newest < yesterday
+        if newest >= yesterday:
+            return False
+        # These blocks are fetched once and then skipped for the day, so an early
+        # fetch would freeze a half-reported figure: on 2026-12-28 DefiLlama's DEX
+        # total for the 27th read $431M at 09:16 UTC and $807M at 15:16. Until the
+        # afternoon keep the previous series, which prints its own older date.
+        return newest < carry_from or datetime.now(timezone.utc).hour >= METERED_FROM_HOUR
 
     def local_series(key: str, label: str,
                      require_cover: bool = False) -> tuple[bool, dict[str, float]]:
@@ -926,13 +934,21 @@ def main() -> int:
             return False, {}
         try:
             blob = json.loads(path.read_text())
-            chains = blob.get("chains") or {}
+            # The day a capture is taken on is still running, and DefiLlama fills
+            # it with a rolling 24h figure (2026-12-27 repeated the 26th almost to
+            # the dollar). Only days before the capture are settled.
+            taken = (blob.get("captured") or today_utc)[:10]
+            chains = {c: {d: v for d, v in s.items() if d < taken}
+                      for c, s in (blob.get("chains") or {}).items()}
+            last = max((d for s in chains.values() for d in s), default="")
             # A capture that has gone stale is worse than no capture: it would
             # pin the card to an old day and look live. Fall through to the API
             # instead and let the warning say why.
-            if (blob.get("last") or "") < yesterday:
-                warn(f"{label}: local capture ends {blob.get('last')} "
-                     f"(want {yesterday}) — falling back")
+            if last < yesterday:
+                # Routine while the API can stand in; a problem only without it.
+                (print if DL_KEY else warn)(
+                    f"  {label}: local capture ends {last or 'nowhere'} "
+                    f"(want {yesterday}) — using the API instead")
                 return False, {}
             out = {}
             for chain, s in chains.items():
@@ -955,7 +971,7 @@ def main() -> int:
                          f"— falling back rather than dropping chains")
                     return False, {}
             compare[key] = out
-            print(f"  compare {label} (local capture {blob.get('last')}): "
+            print(f"  compare {label} (local capture {last}): "
                   + ", ".join(f"{c}:{len(v)}" for c, v in out.items()))
             return True, {d: v for d, v in (chains.get("solana") or {}).items()
                           if d < today_utc}
@@ -969,7 +985,9 @@ def main() -> int:
     elif not DL_KEY:
         warn("perps volume: DEFILLAMA_API_KEY is not set — skipped (paid endpoint)")
     elif not needs_refetch("perps_volume"):
-        print("  perps volume: already current — skipped (metered endpoint)")
+        compare["perps_volume"] = prev_all["compare"]["perps_volume"]
+        perps = {p["d"]: p["v"] for p in compare["perps_volume"].get("solana") or []}
+        print("  perps volume: kept the previous series — skipped (metered endpoint)")
     else:
         perps = llama_chain_series("perps_volume", "perps volume", _perps,
                                    slugs={**LLAMA_SLUGS, "hyperevm": "Hyperliquid L1"})
@@ -984,7 +1002,8 @@ def main() -> int:
     if local_series("rwa_aum", "rwa aum", require_cover=True)[0]:
         pass          # a current capture beats the metered call
     elif DL_KEY and not needs_refetch("rwa_aum"):
-        print("  rwa aum: already current — skipped (metered endpoint)")
+        compare["rwa_aum"] = prev_all["compare"]["rwa_aum"]
+        print("  rwa aum: kept the previous series — skipped (metered endpoint)")
     elif DL_KEY:
         try:
             rows = get(f"{DL_PRO}/{DL_KEY}/rwa/chart/chain-breakdown")
@@ -1016,7 +1035,10 @@ def main() -> int:
         y = ytd(perps)
         stats["ytd_perps_volume"] = sum(y.values())
         daily["perps_volume"] = perps[max(perps)]
+        # Dated when it is not the block's own day, as fill_daily does below.
         daily.pop("perps_volume_as_of", None)
+        if max(perps) != daily.get("as_of"):
+            daily["perps_volume_as_of"] = max(perps)
         data["series"]["perps"] = [{"d": d, "v": perps[d]} for d in sorted(perps) if d >= since]
         print(f"  perps volume: YTD ${stats['ytd_perps_volume']:,.0f} over {len(y)} days")
 
@@ -1299,9 +1321,9 @@ def main() -> int:
             k = (p.get("project"), (p.get("symbol") or "").upper())
             totals[k] = totals.get(k, 0) + (p.get("tvlUsd") or 0)
 
-        # Token logos via CoinGecko search, exact-symbol match only. Falls back
-        # to the previous refresh's logo when the search is rate-limited, so a
-        # 429 never blanks icons that were already resolved.
+        # Token logos via CoinGecko search, exact-symbol match only. A logo the
+        # previous refresh resolved is reused without asking: searching for all of
+        # them every run hit the rate limit and starved the price calls below.
         prev_logos: dict = {}
         try:
             prev = json.loads(OUT.read_text())["yield_products"]
@@ -1315,6 +1337,9 @@ def main() -> int:
         def logo_for(sym: str):
             if sym in logo_cache:
                 return logo_cache[sym]
+            if prev_logos.get(sym):
+                logo_cache[sym] = prev_logos[sym]
+                return prev_logos[sym]
             url = None
             try:
                 res = get(f"https://api.coingecko.com/api/v3/search?query={sym}")
@@ -1323,8 +1348,7 @@ def main() -> int:
                         url = c.get("large") or c.get("thumb")
                         break
             except Exception as e:  # noqa: BLE001
-                url = prev_logos.get(sym)
-                warn(f"logo search {sym}: {e}" + (" — reusing previous logo" if url else ""))
+                warn(f"logo search {sym}: {e}")
             logo_cache[sym] = url
             return url
 
@@ -1363,22 +1387,9 @@ def main() -> int:
             except Exception as e:  # noqa: BLE001
                 warn(f"apyx protocol api: {e} — using DefiLlama APY")
 
-            # Preferred TVL: "Protocol Reserves" from Apyx's Accountable
-            # proof-of-solvency feed (total reserves minus protocol-owned
-            # liquidity and inventory — matches the figure the page displays).
-            # The edge 403s non-browser user agents, hence the UA override.
-            try:
-                acc = get("https://api.accountable.apyx.fi/dashboard",
-                          {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                                         "AppleWebKit/537.36 (KHTML, like Gecko) "
-                                         "Chrome/126.0.0.0 Safari/537.36",
-                           "Referer": "https://accountable.apyx.fi/"})
-                rsv = acc["data"]["reserves"]
-                apyusd["tvl_reserves"] = round(
-                    rsv["total_reserves"]["value"] - rsv["pol"] - rsv["inventory"])
-                print(f"  apyx protocol reserves: ${apyusd['tvl_reserves']:,.0f}")
-            except Exception as e:  # noqa: BLE001
-                warn(f"accountable reserves: {e} — falling back to DefiLlama TVL")
+            # TVL is DefiLlama's (tvl_protocol above). Apyx's Accountable reserves
+            # feed used to be preferred, but its host left DNS in Dec 2026 and the
+            # dashboard moved behind a bot check with no public API.
             # Straight from Solana (getTokenSupply on the apyUSD mint) rather
             # than the old supply Worker, which went away in Dec 2026.
             try:
@@ -1427,8 +1438,9 @@ def main() -> int:
         import xml.etree.ElementTree as ET
         raw = urllib.request.urlopen(
             urllib.request.Request(url, headers={
-                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                              "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+                # Our own name, not a browser's: CoinDesk answers a feed reader but
+                # sends anything claiming to be Chrome to a bot check (429).
+                "User-Agent": UA,
                 "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"}),
             timeout=45, context=_SSL_CTX).read()
         root = ET.fromstring(raw)

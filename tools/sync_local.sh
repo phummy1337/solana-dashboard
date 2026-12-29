@@ -78,6 +78,6 @@ fi
 # local time still describes the previous UTC day.
 git commit -qm "captures through $(python3 -c "
 import json,glob
-print(max(json.load(open(f))['last'] for f in glob.glob('local/*.json')))")"
+print(max(json.load(open(f)).get('last', '') for f in glob.glob('local/*.json')))")"
 git push -q origin HEAD
 echo "pushed $(git rev-parse --short HEAD) to $(git remote get-url origin)"
