@@ -12,9 +12,9 @@ type and chrome, so the two sites read as siblings.
    average, tokenized equity supply and volume, traders, and perps volume.
    A toggle switches between the latest complete day (default) and YTD totals.
 3. **SOL Price History** — 3M/YTD/1Y/5Y/All with a linear/log toggle, plus a
-   **SOL Rainbow** overlay reproducing solanarainbow.com's power-law bands
-   (constants lifted from its source; fair-value and top-band values verified
-   identical). Enabling it defaults the scale to log, like the source site.
+   **SOL Rainbow** overlay of eight evenly spaced log curves fitted to SOL's
+   major highs and lows (see `RB` in `index.html`; no longer solanarainbow.com's
+   bands). Enabling it defaults the scale to log, like the source site.
 4. **Activity Trends** — daily sparklines for the six series above.
 5. **Live Network Health** — epoch progress, 12h throughput, stake and yield,
    and top-validator stake distribution.

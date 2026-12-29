@@ -1204,25 +1204,25 @@ const state = { range: 'all', scale: 'logarithmic', priceSeries: [], totalSupply
                 trendTypes: {}, trendWindow: {}, trendPct: {} };
 
 /* ------------------------------------------------------- rainbow band model */
-// Power-law growth bands, constants lifted verbatim from solanarainbow.com:
-// h grows 0.12/yr from launch (floored at 0.7), the fair-value trend is
-// 10^(1.2 + 4.5·log10 h), and each band is offset by 10^(idx·0.79^(h+1)/3).
+// Eight log curves with one shape and even spacing: on the log scale each sits
+// 0.198 (about 58%) above the one below. With t in years since the first price,
+//   price = 10^(-0.057889 + 0.909412·ln(t + 0.44) + 0.198·idx).
+// Fitted Dec 2026 to major highs and lows (swings of 20%+, daily closes). Support
+// was required to meet the Dec 2022 and Dec 2026 lows; the Dec 2020 low falls
+// within 5% of it too. This describes past turns only.
 const RB = {
-  LAUNCH: Date.UTC(2020, 2, 16),
-  KEYS: [-3, -2, -1, 0, 1, 2, 3, 4, 5],
-  COLORS: { '-3':'#9400D3', '-2':'#6D28D9', '-1':'#3B82F6', '0':'#22C55E',
-            '1':'#EAB308', '2':'#F97316', '3':'#EF4444', '4':'#EC4899', '5':'#F9A8D4' },
+  START: Date.UTC(2020, 3, 10),
+  KEYS: [0, 1, 2, 3, 4, 5, 6, 7],
+  COLORS: { '0':'#8B5CF6', '1':'#3B82F6', '2':'#14B8A6', '3':'#22C55E',
+            '4':'#EAB308', '5':'#F97316', '6':'#EF4444', '7':'#EC4899' },
   // Descriptive, not instructional: the bands say where price sits against
-  // the fitted trend, never what to do about it.
-  NAMES:  { '-3':'Far Below Trend', '-2':'Well Below Trend', '-1':'Below Trend',
-            '0':'Near Trend', '1':'Slightly Above', '2':'Above Trend', '3':'Well Above',
-            '4':'Far Above', '5':'Extreme' },
+  // the fitted lines, never what to do about it.
+  NAMES:  { '0':'Support', '1':'Well Below', '2':'Below Trend', '3':'Near Trend',
+            '4':'Above Trend', '5':'Well Above', '6':'Far Above', '7':'Extreme' },
 };
 function bandAt(dateStr, idx) {
-  const yrs = (Date.parse(dateStr + 'T00:00:00Z') - RB.LAUNCH) / 86400000 / 365.25;
-  const h = Math.max(0.7, 0.7 + yrs * 0.12);
-  const trend = Math.pow(10, 1.2 + 4.5 * Math.log10(h));
-  return idx === 0 ? trend : trend * Math.pow(10, idx * Math.pow(0.79, h + 1) / 3);
+  const t = Math.max(0, (Date.parse(dateStr + 'T00:00:00Z') - RB.START) / 86400000 / 365.25);
+  return Math.pow(10, -0.057889 + 0.909412 * Math.log(t + 0.44) + 0.198 * idx);
 }
 /* Zone as colorable segments: band names carry their band's color. */
 /* The caption always reads upward: the zone the price is in, then the band it is
@@ -1402,7 +1402,7 @@ const priceChart = new Chart($('priceChart'), {
     },
     plugins: { legend: { display: false },
                tooltip: { ...tooltipCfg,
-                 // Nine band datasets would drown the tooltip; show the price
+                 // The band datasets would drown the tooltip; show the price
                  // line only, plus the rainbow zone as a footer when it's on.
                  filter: item => state.levered || item.dataset.label === 'SOL',
                  callbacks: {
@@ -3236,7 +3236,7 @@ function drawPrice() {
     for (const k of RB.KEYS) sets.push({
       label: RB.NAMES[String(k)],
       data: bandXs.map(x => ({ x, y: bandAt(x, k) })),
-      borderColor: RB.COLORS[String(k)], borderWidth: 1.4,
+      borderColor: RB.COLORS[String(k)], borderWidth: 1.8,
       pointRadius: 0, pointHoverRadius: 0, tension: 0, fill: false, order: 1,
     });
   }
